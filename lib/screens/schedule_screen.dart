@@ -63,7 +63,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel booking?'),
+        title: const Text('Cancel Booking?'),
         content: Text('Free your spot in ${c['title'] ?? 'this class'} (${formatClassTime(c['class_time'])}) for someone else?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep it')),
@@ -119,7 +119,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ],
       ),
       body: RefreshIndicator(
-        color: AppColors.lime,
+        color: AppColors.brand,
         onRefresh: _load,
         child: _loading
             ? ListView(children: const [Loading()])
@@ -151,7 +151,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     Widget? action;
     if (widget.user.isMember && !past) {
       if (_busy.contains(id)) {
-        action = const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.lime));
+        action = const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.brand));
       } else if (booked) {
         action = OutlinedButton(
           style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger, side: const BorderSide(color: AppColors.danger)),
@@ -173,11 +173,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             Row(children: [
               Flexible(
                 child: Text('${c['title'] ?? c['name'] ?? 'CrossFit Class'}',
-                    style: TextStyle(color: past ? Colors.grey : AppColors.lime, fontWeight: FontWeight.bold, fontSize: 15)),
+                    style: TextStyle(color: past ? Colors.grey : AppColors.brand, fontWeight: FontWeight.bold, fontSize: 15)),
               ),
               if (booked) ...[
                 const SizedBox(width: 8),
-                const Icon(Icons.check_circle, color: AppColors.lime, size: 16),
+                const Icon(Icons.check_circle, color: AppColors.brand, size: 16),
               ],
             ]),
             const SizedBox(height: 4),
@@ -192,7 +192,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     child: LinearProgressIndicator(
                       value: capacity == 0 ? 1 : ((capacity - spots) / capacity).clamp(0.0, 1.0),
                       backgroundColor: Colors.white10,
-                      color: full ? AppColors.danger : AppColors.lime,
+                      color: full ? AppColors.danger : AppColors.brand,
                       minHeight: 4,
                       borderRadius: BorderRadius.circular(2),
                     ),

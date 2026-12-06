@@ -60,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Need an account?', style: TextStyle(color: AppColors.lime)),
+        title: const Text('Need An Account?', style: TextStyle(color: AppColors.brand)),
         content: const Text(
           'Accounts are created by the CrossFit 1000 Hills team. Contact the gym by phone or at info@crossfit1000hills.com to get your login or reset your password.',
           style: TextStyle(color: Colors.white70, height: 1.4),
@@ -83,7 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.lime, width: 1.5),
+                border: Border.all(color: AppColors.brand, width: 1.5),
               ),
               child: AutofillGroup(
                 child: Column(
@@ -92,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const AppLogo(size: 80),
                     const SizedBox(height: 16),
                     const Text('CROSSFIT 1000 HILLS',
-                        style: TextStyle(color: AppColors.lime, fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                        style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                     const SizedBox(height: 4),
                     const Text('Kigali, Rwanda • Member Portal', style: TextStyle(color: Colors.grey, fontSize: 12)),
                     const SizedBox(height: 28),
@@ -103,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: 'Email',
-                        prefixIcon: Icon(Icons.person_outline, color: AppColors.lime),
+                        prefixIcon: Icon(Icons.person_outline, color: AppColors.brand),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -115,9 +115,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       onSubmitted: (_) => _isLoading ? null : _login(),
                       decoration: InputDecoration(
                         labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline, color: AppColors.lime),
+                        prefixIcon: const Icon(Icons.lock_outline, color: AppColors.brand),
                         suffixIcon: IconButton(
-                          icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility, color: AppColors.lime),
+                          icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility, color: AppColors.brand),
                           onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                         ),
                       ),
@@ -142,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: ElevatedButton(
                         onPressed: _isLoading ? null : _login,
                         child: _isLoading
-                            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.background))
+                            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.onBrand))
                             : const Text('Sign In', style: TextStyle(fontSize: 16)),
                       ),
                     ),

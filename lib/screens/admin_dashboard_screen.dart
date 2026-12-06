@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../widgets/app_logo.dart';
 import 'activity_screen.dart';
 import 'attendance_screen.dart';
-import 'coach_dashboard_screen.dart' show DashboardTile;
+import 'coach_dashboard_screen.dart' show DashboardTile, staffContentTiles;
 import 'payment_requests_screen.dart';
 import 'schedule_screen.dart';
 import 'user_list_screen.dart';
@@ -27,20 +27,21 @@ class AdminDashboardScreen extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(child: Text('Admin • ${user.name}', overflow: TextOverflow.ellipsis)),
         ]),
-        actions: [IconButton(icon: const Icon(Icons.logout), tooltip: 'Sign out', onPressed: () => signOut())],
+        actions: [IconButton(icon: const Icon(Icons.logout), tooltip: 'Sign Out', onPressed: () => signOut())],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Management console', style: TextStyle(color: AppColors.lime, fontSize: 18, fontWeight: FontWeight.bold)),
+          const Text('Management Console', style: TextStyle(color: AppColors.brand, fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
-          DashboardTile(Icons.person_add, 'Add member / staff', 'Create a new account', () => showAddUserDialog(context)),
-          DashboardTile(Icons.people, 'Member directory', 'Search, edit, renew memberships, receipts', () => open(const UserListScreen())),
-          DashboardTile(Icons.payments_outlined, 'Payment requests', 'Approve MoMo payments submitted by members', () => open(const PaymentRequestsScreen())),
+          DashboardTile(Icons.person_add, 'Add Member / Staff', 'Create a new account', () => showAddUserDialog(context)),
+          DashboardTile(Icons.people, 'Member Directory', 'Search, edit, renew memberships, receipts', () => open(const UserListScreen())),
+          DashboardTile(Icons.payments_outlined, 'Payment Requests', 'Approve MoMo payments submitted by members', () => open(const PaymentRequestsScreen())),
           DashboardTile(Icons.fact_check_outlined, 'Attendance', 'Bookings for every class', () => open(const AttendanceScreen())),
-          DashboardTile(Icons.calendar_month, 'Class schedule', 'Classes, capacity and spots booked', () => open(ScheduleScreen(user: user))),
-          DashboardTile(Icons.timer_outlined, 'WOD timer', 'For Time, AMRAP, EMOM, Tabata', () => open(const WodTimerScreen())),
-          DashboardTile(Icons.directions_walk, 'My activity', 'Steps, water and goals', () => open(ActivityScreen(userId: user.id))),
+          DashboardTile(Icons.calendar_month, 'Class Schedule', 'Classes, capacity and spots booked', () => open(ScheduleScreen(user: user))),
+          ...staffContentTiles(context, user),
+          DashboardTile(Icons.timer_outlined, 'WOD Timer', 'For Time, AMRAP, EMOM, Tabata', () => open(const WodTimerScreen())),
+          DashboardTile(Icons.directions_walk, 'My Activity', 'Steps, water and goals', () => open(ActivityScreen(userId: user.id))),
         ],
       ),
     );
@@ -61,7 +62,7 @@ Future<void> showAddUserDialog(BuildContext context, {VoidCallback? onAdded}) as
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setD) => AlertDialog(
-        title: const Text('New account', style: TextStyle(color: AppColors.lime)),
+        title: const Text('New Account', style: TextStyle(color: AppColors.brand)),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: nameC, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Full name')),

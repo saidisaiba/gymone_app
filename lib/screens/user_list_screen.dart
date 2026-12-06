@@ -63,7 +63,7 @@ class _UserListScreenState extends State<UserListScreen> {
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           ListTile(
-            title: Text(u.name, style: const TextStyle(color: AppColors.lime, fontWeight: FontWeight.bold, fontSize: 18)),
+            title: Text(u.name, style: const TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold, fontSize: 18)),
             subtitle: Text(
               [u.email, if (u.phoneNumber.isNotEmpty) u.phoneNumber, 'Role: ${u.role == 'client' ? 'member' : u.role}'].join('\n'),
               style: const TextStyle(color: Colors.white70),
@@ -72,14 +72,14 @@ class _UserListScreenState extends State<UserListScreen> {
           ),
           if (u.isMember)
             ListTile(
-              leading: Icon(Icons.circle, size: 12, color: u.isActive ? AppColors.lime : AppColors.danger),
+              leading: Icon(Icons.circle, size: 12, color: u.isActive ? AppColors.brand : AppColors.danger),
               title: Text(u.isActive ? 'Active until ${u.expiryDate}' : 'Inactive (expiry: ${u.expiryDate})', style: const TextStyle(color: Colors.white)),
             ),
           const Divider(color: Colors.white12),
           if (u.isMember)
             ListTile(
-              leading: const Icon(Icons.autorenew, color: AppColors.lime),
-              title: const Text('Renew / set membership'),
+              leading: const Icon(Icons.autorenew, color: AppColors.brand),
+              title: const Text('Renew / Set Membership'),
               onTap: () {
                 Navigator.pop(ctx);
                 _renew(u);
@@ -87,16 +87,16 @@ class _UserListScreenState extends State<UserListScreen> {
             ),
           if (u.isMember)
             ListTile(
-              leading: const Icon(Icons.receipt_long, color: AppColors.lime),
-              title: const Text('Proof of payment'),
+              leading: const Icon(Icons.receipt_long, color: AppColors.brand),
+              title: const Text('Proof Of Payment'),
               onTap: () {
                 Navigator.pop(ctx);
                 _showReceipt(u);
               },
             ),
           ListTile(
-            leading: const Icon(Icons.edit, color: AppColors.lime),
-            title: const Text('Edit account'),
+            leading: const Icon(Icons.edit, color: AppColors.brand),
+            title: const Text('Edit Account'),
             onTap: () {
               Navigator.pop(ctx);
               _edit(u);
@@ -104,7 +104,7 @@ class _UserListScreenState extends State<UserListScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline, color: AppColors.danger),
-            title: const Text('Delete account', style: TextStyle(color: AppColors.danger)),
+            title: const Text('Delete Account', style: TextStyle(color: AppColors.danger)),
             onTap: () {
               Navigator.pop(ctx);
               _confirmDelete(u);
@@ -125,7 +125,7 @@ class _UserListScreenState extends State<UserListScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: Text('Membership • ${u.name}', style: const TextStyle(color: AppColors.lime, fontSize: 16)),
+          title: Text('Membership • ${u.name}', style: const TextStyle(color: AppColors.brand, fontSize: 16)),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: planC, decoration: const InputDecoration(labelText: 'Plan')),
             const SizedBox(height: 10),
@@ -140,7 +140,7 @@ class _UserListScreenState extends State<UserListScreen> {
             ]),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.event, color: AppColors.lime),
+              leading: const Icon(Icons.event, color: AppColors.brand),
               title: Text('Expires ${DateFormat('d MMM yyyy').format(expiry)}'),
               onTap: () async {
                 final d = await showDatePicker(context: ctx, firstDate: DateTime(2020), lastDate: DateTime(2100), initialDate: expiry);
@@ -176,7 +176,7 @@ class _UserListScreenState extends State<UserListScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Edit ${u.name}', style: const TextStyle(color: AppColors.lime)),
+        title: Text('Edit ${u.name}', style: const TextStyle(color: AppColors.brand)),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: nameC, decoration: const InputDecoration(labelText: 'Name')),
@@ -228,7 +228,7 @@ class _UserListScreenState extends State<UserListScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete account?', style: TextStyle(color: AppColors.danger)),
+        title: const Text('Delete Account?', style: TextStyle(color: AppColors.danger)),
         content: Text('This permanently removes ${u.name}, their bookings and membership history. This cannot be undone.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -258,24 +258,24 @@ class _UserListScreenState extends State<UserListScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.lime, width: 1.5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.brand, width: 1.5)),
         title: const Row(children: [
           AppLogo(size: 28),
           SizedBox(width: 8),
-          Expanded(child: Text('CROSSFIT 1000 HILLS', style: TextStyle(color: AppColors.lime, fontSize: 14, fontWeight: FontWeight.bold))),
+          Expanded(child: Text('CROSSFIT 1000 HILLS', style: TextStyle(color: AppColors.brand, fontSize: 14, fontWeight: FontWeight.bold))),
         ]),
         content: SizedBox(
           width: 380,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('MEMBERSHIP STATUS CONFIRMATION', style: TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.bold)),
-            const Divider(color: AppColors.lime),
+            const Divider(color: AppColors.brand),
             row('Member', u.name),
             row('Member No.', u.memberNumber.isNotEmpty ? u.memberNumber : '#${u.id}'),
             row('Email', u.email),
             if (u.phoneNumber.isNotEmpty) row('Phone', u.phoneNumber),
             const Divider(color: Colors.white12),
             if (u.membershipType.isNotEmpty) row('Plan', u.membershipType),
-            row('Status', u.isActive ? 'ACTIVE' : 'INACTIVE', color: u.isActive ? AppColors.lime : AppColors.danger),
+            row('Status', u.isActive ? 'ACTIVE' : 'INACTIVE', color: u.isActive ? AppColors.brand : AppColors.danger),
             row('Valid until', u.expiryDate),
             row('Issued', DateFormat('d MMM yyyy, HH:mm').format(DateTime.now())),
             const SizedBox(height: 12),
@@ -293,8 +293,8 @@ class _UserListScreenState extends State<UserListScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Member Directory')),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.lime,
-        foregroundColor: AppColors.background,
+        backgroundColor: AppColors.brand,
+        foregroundColor: AppColors.onBrand,
         tooltip: 'Add account',
         onPressed: () => showAddUserDialog(context, onAdded: _load),
         child: const Icon(Icons.person_add),
@@ -305,7 +305,7 @@ class _UserListScreenState extends State<UserListScreen> {
           child: TextField(
             decoration: const InputDecoration(
               hintText: 'Search name, email, phone or member #',
-              prefixIcon: Icon(Icons.search, color: AppColors.lime),
+              prefixIcon: Icon(Icons.search, color: AppColors.brand),
               fillColor: AppColors.surface,
             ),
             onChanged: (v) => setState(() => _query = v),

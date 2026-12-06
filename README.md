@@ -16,14 +16,14 @@ It talks to the gym's existing API: `https://crossfit1000hills.com/calendar/api.
 | Member | Today's WOD, class schedule with spots left, book / cancel classes | Server |
 | Member | Training log (WOD scores, Rx/scaled) and personal records with progress chart | **Phone only** |
 | Member | Announcements, birthdays, coaches list, gym website | Server |
-| Coach | My classes, attendance list for my classes | Server |
+| Coach | Post WOD, Box Challenges and announcements; my classes, attendance list for my classes | Server |
 | Admin | Create/edit/delete accounts, renew memberships, proof-of-payment receipt, approve/reject MoMo payments, attendance for all classes | Server |
 
 ### Local vs. server storage
 
 To save server storage, anything personal or high-volume stays on the phone (SQLite, `lib/services/local_db.dart`):
 
-- full step/water history, the training log and PRs, cached server lists.
+- full step/water history and cached server lists. (WOD results, PRs and challenges are on the server so they match the website.)
 
 The server only keeps what must be shared or authoritative: accounts, memberships, payments, classes, bookings, announcements, and **one small row per member per day** in `health_metrics` (steps + water). The daily backup can be switched off on the Activity screen ("Back up daily totals to the gym"), in which case nothing activity-related is uploaded. When it is on, history is restored automatically on a new phone.
 
@@ -63,7 +63,7 @@ Check these on the server once, signed in as a real member:
 2. `save_health_metrics` (or a POST to `health_metrics`) saves today's steps. The `health_metrics` table already has the unique key `(user_id, record_date)` that this needs.
 3. `payment_requests`, `approve_payment` and `reject_payment` are used by the admin "Payment requests" screen. The `payment_requests` table exists in the database.
 4. The schedule only shows classes that exist in the `classes` table, so new weeks must be generated on the website. The app has no "create classes" endpoint.
-5. Personal records stay on the phone. The server's `member_progress` table is not used, which saves server storage.
+5. WODs, Results, Personal Records and Box Challenges need the website update of 2026-12-05 (`migrations/2026-12-05_wod_results_prs_challenges.sql`, see the website `DEPLOY.md`). Before it is installed those screens show "not available on the server yet". PRs saved on the phone by older versions are uploaded once when a member opens Personal Records.
 
 ## Build and release
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:pedometer/pedometer.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -33,9 +34,16 @@ class StepMath {
 }
 
 /// Live step counting from the phone's motion sensor, stored day by day in [LocalDb].
+///
+/// On iPhone, today's total is read straight from the system (CMPedometer since local
+/// midnight, see AppDelegate.swift), so it matches the Health app and replaces any wrong
+/// value saved earlier. Pedometer readings are then only a signal to re-read it.
+/// Android (and iPhone if that query fails) adds up the differences between readings.
 class StepTracker extends ChangeNotifier {
   StepTracker._();
   static final StepTracker instance = StepTracker._();
+
+  static const _iosSteps = MethodChannel('crossfit1000hills/steps');
 
   int? _userId;
   StepStatus status = StepStatus.idle;
@@ -71,6 +79,7 @@ class StepTracker extends ChangeNotifier {
       cancelOnError: true,
     );
     _setStatus(StepStatus.active);
+    if (_isIos) _queue = _queue.then((_) => _readIosToday(userId));
   }
 
   Future<void> stop() async {
@@ -84,13 +93,42 @@ class StepTracker extends ChangeNotifier {
   Future<void> reloadToday() async {
     final uid = _userId;
     if (uid == null) return;
-    today = await LocalDb.getDay(uid, dayKey(DateTime.now()),
+    try {
+      today = await LocalDb.getDay(uid, dayKey(DateTime.now()),
+          stepGoal: await StorageService.getStepGoal(), waterGoal: await StorageService.getWaterGoal());
+    } catch (e) {
+      // The phone database could not be opened: keep counting in memory instead of failing.
+      debugPrint('StepTracker: could not load today: $e');
+      today = DailyActivity(day: dayKey(DateTime.now()));
+    }
+    notifyListeners();
+    if (_isIos && _sub != null) _queue = _queue.then((_) => _readIosToday(uid));
+  }
+
+  /// iPhone: sets today's steps to the system's count since midnight.
+  /// Returns false if the system count is unavailable.
+  Future<bool> _readIosToday(int userId) async {
+    int? total;
+    try {
+      total = await _iosSteps.invokeMethod<int>('todaySteps');
+    } catch (_) {}
+    if (total == null || total < 0 || _userId != userId) return false;
+    final day = dayKey(DateTime.now());
+    if (today.day == day && today.steps == total) return true;
+    today = await LocalDb.setSteps(userId, day, total,
         stepGoal: await StorageService.getStepGoal(), waterGoal: await StorageService.getWaterGoal());
     notifyListeners();
+    SyncService.scheduleSync(userId);
+    return true;
   }
 
   Future<void> _onReading(int userId, int raw) async {
     if (_userId != userId) return;
+    if (_isIos && await _readIosToday(userId)) {
+      await StorageService.saveStepCounter(raw, userId); // keeps the fallback baseline current
+      if (status != StepStatus.active) _setStatus(StepStatus.active);
+      return;
+    }
     final saved = await StorageService.getStepCounter();
     // A reading recorded for another account on this phone is only a baseline.
     final previous = saved.owner == userId ? saved.value : null;

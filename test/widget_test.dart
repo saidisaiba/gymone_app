@@ -1,9 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 import 'package:gymone_app/main.dart';
+import 'package:gymone_app/models/training.dart';
 import 'package:gymone_app/models/user_model.dart';
+import 'package:gymone_app/screens/client_dashboard_screen.dart';
 import 'package:gymone_app/screens/login_screen.dart';
+import 'package:gymone_app/screens/wod_screen.dart';
 import 'package:gymone_app/screens/wod_timer_screen.dart';
 import 'package:gymone_app/services/api_service.dart';
 import 'package:gymone_app/services/local_db.dart';
@@ -156,6 +160,203 @@ void main() {
       expect(await ApiService.bookClass('4'), isFalse);
       expect(ApiService.lastFailureWasNetwork, isTrue);
     });
+  });
+
+  group('WeekStreak', () {
+    // Thursday 10 Dec 2026
+    final now = DateTime(2026, 12, 10, 9);
+
+    test('counts consecutive booked weeks, current week included', () {
+      final s = WeekStreak.fromBookings([
+        DateTime(2026, 12, 12, 7), // this week (upcoming Saturday)
+        DateTime(2026, 12, 1, 6), DateTime(2026, 12, 3, 6), // last week (twice)
+        DateTime(2026, 11, 24, 6), // 2 weeks ago
+        DateTime(2026, 11, 3, 6), // older, after a gap
+      ], now: now);
+      expect(s.weeks, 3);
+      expect(s.thisWeek, isTrue);
+      expect(s.best, 3);
+    });
+
+    test('a week without a booking yet does not break the streak', () {
+      final s = WeekStreak.fromBookings([DateTime(2026, 12, 2, 6), DateTime(2026, 11, 25, 6)], now: now);
+      expect(s.weeks, 2);
+      expect(s.thisWeek, isFalse);
+    });
+
+    test('a missed week resets it, best is kept', () {
+      final s = WeekStreak.fromBookings([DateTime(2026, 11, 24), DateTime(2026, 11, 17), DateTime(2026, 11, 10)], now: now);
+      expect(s.weeks, 0);
+      expect(s.best, 3);
+    });
+
+    test('bookings beyond this week are ignored', () {
+      expect(WeekStreak.fromBookings([DateTime(2026, 12, 15)], now: now).weeks, 0);
+    });
+  });
+
+  test('ScoreType formats match the server', () {
+    expect(ScoreType.parse('rounds_reps'), ScoreType.roundsReps);
+    expect(ScoreType.roundsReps.key, 'rounds_reps');
+    expect(ScoreType.time.accepts('4:35'), isTrue);
+    expect(ScoreType.time.accepts('1:02:09'), isTrue);
+    expect(ScoreType.time.accepts('4:75'), isFalse);
+    expect(ScoreType.time.accepts('275'), isFalse);
+    expect(ScoreType.roundsReps.accepts('12+5'), isTrue);
+    expect(ScoreType.roundsReps.accepts('12'), isTrue);
+    expect(ScoreType.weight.accepts('102.5 kg'), isTrue);
+    expect(ScoreType.weight.accepts('0'), isFalse);
+    expect(ScoreType.reps.accepts('250'), isTrue);
+    expect(ScoreType.reps.accepts('2x5'), isFalse);
+    expect(titleCase('my upcoming classes'), 'My Upcoming Classes');
+  });
+
+  test("today's and tomorrow's WOD come from the coach's post", () async {
+    final today = dayKey(DateTime.now());
+    final tomorrow = dayKey(DateTime.now().add(const Duration(days: 1)));
+    ApiService.client = MockClient((req) async => http.Response(
+        jsonEncode({
+          'status': 'success',
+          'wod': {'id': 1, 'wod_date': today, 'title': 'Fran', 'details': '21-15-9', 'score_type': 'time'},
+          'tomorrow': {'id': 2, 'wod_date': tomorrow, 'title': 'Grace', 'details': '30 C&J', 'score_type': 'time'},
+        }),
+        200));
+    final w = await ApiService.getTodayWods();
+    expect(w.today?['title'], 'Fran');
+    expect(w.tomorrow?['title'], 'Grace');
+  });
+
+  testWidgets('member home fits one phone screen without overflow', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340); // 411 x 891 dp
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final today = dayKey(DateTime.now());
+    ApiService.client = MockClient((req) async {
+      final body = switch (req.url.queryParameters['action']) {
+        'get_today_wod' => {'wod': {'id': 1, 'wod_date': today, 'title': 'Fran', 'details': '21-15-9 Thrusters and Pull-ups', 'score_type': 'time'}, 'tomorrow': null},
+        'get_announcements' => {'announcements': [{'title': 'Holiday Hours', 'message': 'Open 8am-12pm.', 'created_at': '2026-12-01 10:00:00'}]},
+        'get_streak' => {'streak': {'weeks': 4, 'best': 6, 'this_week': true}},
+        _ => <String, dynamic>{},
+      };
+      return http.Response(jsonEncode({'status': 'success', ...body}), 200);
+    });
+    final user = UserModel.fromJson({'id': 5, 'name': 'Test Member', 'role': 'user', 'is_active': 1, 'expiry_date': '2099-01-01'});
+    await tester.pumpWidget(CrossFitApp(home: ClientDashboardScreen(user: user)));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    for (final label in ["Today's WOD", 'Results', 'Timer', 'My Upcoming Classes', 'Schedule', 'Personal Records', 'Box Challenge', '📢 Box Announcements', 'Holiday Hours', '4 Wks']) {
+      expect(find.text(label), findsWidgets, reason: label);
+    }
+    for (final removed in ['Activity', 'WOD timer', 'Trainers', 'About the box', 'Log my score']) {
+      expect(find.text(removed), findsNothing, reason: removed);
+    }
+    // Everything above the announcements is visible without scrolling.
+    final screenHeight = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    expect(tester.getBottomLeft(find.text('Holiday Hours')).dy, lessThan(screenHeight));
+
+    // A small phone (360 x 640 dp) scrolls instead of overflowing.
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('results sheet groups divisions and fist bumps', (tester) async {
+    final today = dayKey(DateTime.now());
+    final bumps = <int>[];
+    ApiService.client = MockClient((req) async {
+      final action = req.url.queryParameters['action'];
+      if (action == 'toggle_bump') {
+        bumps.add((jsonDecode(req.body) as Map)['result_id'] as int);
+        return http.Response(jsonEncode({'status': 'success', 'bumps': 4, 'bumped': true}), 200);
+      }
+      return http.Response(
+          jsonEncode({
+            'status': 'success',
+            'my_gender': 'male',
+            'results': [
+              {'id': 11, 'name': 'Athlete One', 'score': '143', 'rx': true, 'division': 'Rx - Men', 'rank': 1, 'bumps': 3, 'bumped': false, 'notes': 'Felt strong'},
+              {'id': 12, 'name': 'Athlete Two', 'score': '98', 'rx': true, 'division': 'Rx - Women', 'rank': 1, 'bumps': 0, 'bumped': false},
+              {'id': 13, 'name': 'Athlete Three', 'score': '80', 'rx': false, 'division': 'Scaled - Men', 'rank': 1, 'bumps': 1, 'bumped': false, 'is_mine': true},
+            ],
+          }),
+          200);
+    });
+    await tester.pumpWidget(CrossFitApp(home: ResultsScreen(wod: {'id': 1, 'wod_date': today, 'title': 'Strength', 'score_type': 'weight'})));
+    await tester.pumpAndSettle();
+    expect(find.text('STRENGTH'), findsOneWidget);
+    expect(find.text('3 Results • Weight (kg)'), findsOneWidget);
+    for (final d in ['RX - MEN', 'RX - WOMEN', 'SCALED - MEN']) {
+      expect(find.text(d), findsOneWidget);
+    }
+    expect(find.text('Felt strong'), findsOneWidget);
+    await tester.tap(find.text('👊 3'));
+    await tester.pumpAndSettle();
+    expect(bumps, [11]);
+    expect(find.text('👊 4'), findsOneWidget);
+    expect(find.text('Update My Result'), findsOneWidget);
+  });
+
+  testWidgets('first sign-in: member must complete profile before the dashboard', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    Map? sent;
+    ApiService.client = MockClient((req) async {
+      final action = req.url.queryParameters['action'];
+      if (action == 'login') {
+        return http.Response(
+            jsonEncode({'status': 'success', 'token': 'old.tok', 'user': {'id': 9, 'name': 'New Member', 'email': 'n@example.com', 'role': 'user', 'needs_profile_setup': true}}),
+            200);
+      }
+      if (action == 'complete_profile') {
+        sent = jsonDecode(req.body) as Map;
+        return http.Response(
+            jsonEncode({'status': 'success', 'token': 'new.tok', 'user': {'id': 9, 'name': 'New Member', 'email': 'n@example.com', 'role': 'user', 'needs_profile_setup': false}}),
+            200);
+      }
+      return http.Response(jsonEncode({'status': 'success'}), 200);
+    });
+    await tester.pumpWidget(const CrossFitApp(home: LoginScreen()));
+    await tester.enterText(find.byType(TextField).at(0), 'n@example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'temporary1');
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Complete Your Profile'), findsOneWidget);
+    expect(find.byType(ClientDashboardScreen), findsNothing);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '+250788123456');
+    await tester.enterText(fields.at(1), 'temporary1');
+    await tester.enterText(fields.at(2), 'myNewPass9');
+    await tester.enterText(fields.at(3), 'myNewPass9');
+    // Birthdate is required.
+    await tester.ensureVisible(find.text('SAVE AND CONTINUE'));
+    await tester.tap(find.text('SAVE AND CONTINUE'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select your birthdate.'), findsOneWidget);
+    expect(sent, isNull);
+
+    await tester.ensureVisible(find.text('Tap to select'));
+    await tester.tap(find.text('Tap to select'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('SAVE AND CONTINUE'));
+    await tester.tap(find.text('SAVE AND CONTINUE'));
+    await tester.pumpAndSettle();
+
+    // The dashboard starts the step counter, whose phone database is unavailable in unit tests.
+    tester.takeException();
+
+    expect(sent?['phone_number'], '+250788123456');
+    expect(sent?['current_password'], 'temporary1');
+    expect(sent?['new_password'], 'myNewPass9');
+    expect(await StorageService.getToken(), 'new.tok');
+    expect(find.text('Complete Your Profile'), findsNothing);
+    expect(find.byType(ClientDashboardScreen), findsOneWidget);
   });
 
   testWidgets('login screen validates empty input', (tester) async {

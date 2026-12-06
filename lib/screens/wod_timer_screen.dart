@@ -162,7 +162,7 @@ class _WodTimerScreenState extends State<WodTimerScreen> {
         : state.finished
             ? Colors.amber
             : state.isWork
-                ? AppColors.lime
+                ? AppColors.brand
                 : AppColors.water;
 
     return Scaffold(

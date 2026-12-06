@@ -31,7 +31,7 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(children: [
-          Expanded(child: Text(text, style: const TextStyle(color: AppColors.lime, fontSize: 17, fontWeight: FontWeight.bold))),
+          Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800))),
           if (trailing != null) trailing!,
         ]),
       );
@@ -75,5 +75,5 @@ class Loading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: AppColors.lime)));
+      const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: AppColors.brand)));
 }

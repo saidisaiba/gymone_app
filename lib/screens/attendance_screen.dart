@@ -74,8 +74,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   decoration: cardDecoration(),
                   child: ExpansionTile(
                     shape: const Border(),
-                    iconColor: AppColors.lime,
-                    title: Text('${groups[k]!.first['title'] ?? 'Class'}', style: const TextStyle(color: AppColors.lime, fontWeight: FontWeight.bold)),
+                    iconColor: AppColors.brand,
+                    title: Text('${groups[k]!.first['title'] ?? 'Class'}', style: const TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold)),
                     subtitle: Text('${formatClassTime(groups[k]!.first['class_time'])} • ${groups[k]!.length} booked',
                         style: const TextStyle(color: Colors.white70, fontSize: 12)),
                     children: [

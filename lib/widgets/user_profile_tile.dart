@@ -13,17 +13,17 @@ class UserProfileTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasImage = user.profileImage.startsWith('http');
     final roleLabel = user.isMember ? (user.isActive ? 'ACTIVE' : 'INACTIVE') : user.role.toUpperCase();
-    final roleColor = user.isMember ? (user.isActive ? AppColors.lime : AppColors.danger) : Colors.blueAccent;
+    final roleColor = user.isMember ? (user.isActive ? AppColors.brand : AppColors.danger) : Colors.blueAccent;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       decoration: cardDecoration(borderOpacity: 0.2),
       child: ListTile(
         onTap: onTap,
         leading: CircleAvatar(
-          backgroundColor: AppColors.lime,
+          backgroundColor: AppColors.brandStrong,
           foregroundImage: hasImage ? NetworkImage(user.profileImage) : null,
           child: Text(user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
-              style: const TextStyle(color: AppColors.background, fontWeight: FontWeight.bold)),
+              style: const TextStyle(color: AppColors.onBrand, fontWeight: FontWeight.bold)),
         ),
         title: Text(user.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         subtitle: Text(

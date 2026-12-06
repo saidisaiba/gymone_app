@@ -65,7 +65,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Daily goals', style: TextStyle(color: AppColors.lime)),
+        title: const Text('Daily Goals', style: TextStyle(color: AppColors.brand)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: stepsC, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'Steps per day')),
           const SizedBox(height: 12),
@@ -88,7 +88,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text("Today's steps", style: TextStyle(color: AppColors.lime)),
+        title: const Text("Today's steps", style: TextStyle(color: AppColors.brand)),
         content: TextField(
           controller: c,
           autofocus: true,
@@ -190,11 +190,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   strokeWidth: 14,
                   strokeCap: StrokeCap.round,
                   backgroundColor: Colors.white10,
-                  color: progress >= 1 ? Colors.amber : AppColors.lime,
+                  color: progress >= 1 ? Colors.amber : AppColors.brand,
                 ),
               ),
               Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(progress >= 1 ? Icons.emoji_events : Icons.directions_walk, color: progress >= 1 ? Colors.amber : AppColors.lime, size: 30),
+                Icon(progress >= 1 ? Icons.emoji_events : Icons.directions_walk, color: progress >= 1 ? Colors.amber : AppColors.brand, size: 30),
                 Text(fmt.format(t.steps), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: Colors.white)),
                 Text('of ${fmt.format(t.stepGoal)} steps', style: const TextStyle(color: Colors.grey, fontSize: 13)),
               ]),
@@ -266,12 +266,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
       decoration: cardDecoration(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Text('History', style: TextStyle(color: AppColors.lime, fontWeight: FontWeight.bold, fontSize: 16)),
+          const Text('History', style: TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold, fontSize: 16)),
           const Spacer(),
           SegmentedButton<int>(
             showSelectedIcon: false,
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const [ButtonSegment(value: 7, label: Text('7 days')), ButtonSegment(value: 30, label: Text('30 days'))],
+            segments: const [ButtonSegment(value: 7, label: Text('7 Days')), ButtonSegment(value: 30, label: Text('30 Days'))],
             selected: {_range},
             onSelectionChanged: (s) {
               setState(() => _range = s.first);
@@ -290,7 +290,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         SizedBox(
           height: 180,
           child: _history.isEmpty
-              ? const Center(child: CircularProgressIndicator(color: AppColors.lime))
+              ? const Center(child: CircularProgressIndicator(color: AppColors.brand))
               : BarChart(BarChartData(
                   maxY: maxY <= 0 ? 1 : maxY,
                   gridData: const FlGridData(show: false),
@@ -335,7 +335,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           toY: _history[i].steps.toDouble(),
                           width: _range == 7 ? 18 : 6,
                           borderRadius: BorderRadius.circular(4),
-                          color: _history[i].steps >= _history[i].stepGoal ? Colors.amber : AppColors.lime,
+                          color: _history[i].steps >= _history[i].stepGoal ? Colors.amber : AppColors.brand,
                         ),
                       ]),
                   ],
@@ -352,8 +352,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
       child: Column(children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          activeThumbColor: AppColors.lime,
-          title: const Text('Back up daily totals to the gym', style: TextStyle(color: Colors.white, fontSize: 14)),
+          activeThumbColor: AppColors.brand,
+          title: const Text('Back Up Daily Totals To The Gym', style: TextStyle(color: Colors.white, fontSize: 14)),
           subtitle: const Text(
             'Your full history stays on this phone. When on, only one line per day (steps + water) is sent, so your coach can follow your progress and you can restore it on a new phone.',
             style: TextStyle(color: Colors.white54, fontSize: 12),
@@ -376,7 +376,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             TextButton.icon(
               onPressed: _syncing ? null : _syncNow,
               icon: _syncing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.cloud_upload_outlined),
-              label: const Text('Sync now'),
+              label: const Text('Sync Now'),
             ),
           ]),
       ]),

@@ -13,7 +13,7 @@ class MembershipBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? AppColors.lime : AppColors.danger;
+    final color = isActive ? AppColors.brand : AppColors.danger;
     final expiry = DateTime.tryParse(expiryDate);
     String subtitle;
     if (expiry == null) {

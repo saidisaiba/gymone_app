@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../models/training.dart';
 import '../models/user_model.dart';
 import 'local_db.dart';
 import 'storage_service.dart';
@@ -99,6 +100,10 @@ class ApiService {
       sessionExpired.value++;
     }
     final data = reply.data;
+    if (reply.status == 404 && _unknownAction.hasMatch(reply.message)) {
+      lastError = 'This feature is not available on the server yet. Please try again after the website update.';
+      return null;
+    }
     if (reply.status < 200 || reply.status >= 300 || data == null || data['status'] != 'success') {
       lastError = reply.message.isNotEmpty ? reply.message : 'Request failed (${reply.status}). Please try again.';
       return null;
@@ -131,6 +136,30 @@ class ApiService {
     return [];
   }
 
+  /// GET a JSON object. Fresh data is cached; when offline the cached copy is returned.
+  static Future<Map<String, dynamic>?> _object(String action, {Map<String, String>? query, required String cacheKey}) async {
+    lastResultFromCache = false;
+    final data = await _call('GET', [action], query: query);
+    if (data != null) {
+      try {
+        await LocalDb.putCache(cacheKey, data);
+      } catch (_) {/* cache is best-effort */}
+      return data;
+    }
+    if (lastFailureWasNetwork) {
+      try {
+        final cached = await LocalDb.getCache(cacheKey);
+        if (cached?.value is Map) {
+          lastResultFromCache = true;
+          return Map<String, dynamic>.from(cached!.value as Map);
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  static Map<String, dynamic>? _asMap(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : null;
+
   /// The server stores members with role `user` in some versions and `client` in
   /// others; send back whichever the server uses.
   static String serverRoleFor(String role, {String? existingServerRole}) {
@@ -155,6 +184,29 @@ class ApiService {
     }
     final userJson = Map<String, dynamic>.from(data['user']);
     await StorageService.saveToken(data['token'] as String);
+    await StorageService.cacheUserSession(userJson);
+    return UserModel.fromJson(userJson);
+  }
+
+  /// First sign-in: saves phone, birthdate and a new password. The server returns a new
+  /// token (the old one stops working when the password changes). Returns the updated user.
+  static Future<UserModel?> completeProfile({
+    required String phone,
+    required String birthdate,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final data = await _call('POST', ['complete_profile'], body: {
+      'phone_number': phone,
+      'birthdate': birthdate,
+      'current_password': currentPassword,
+      'new_password': newPassword,
+      'confirm_password': newPassword,
+    });
+    if (data == null) return null;
+    if (data['token'] is String) await StorageService.saveToken(data['token'] as String);
+    if (data['user'] is! Map) return null;
+    final userJson = Map<String, dynamic>.from(data['user']);
     await StorageService.cacheUserSession(userJson);
     return UserModel.fromJson(userJson);
   }
@@ -250,32 +302,107 @@ class ApiService {
 
   // ------------------------------------------------------------ gym content
 
-  /// Today's WOD, or the latest announcement whose title mentions a WOD/workout.
-  /// Returns null when the gym hasn't published one (never an invented workout).
-  static Future<Map<String, dynamic>?> getTodayWod() async {
-    lastResultFromCache = false;
-    final data = await _call('GET', ['get_today_wod']);
-    if (data?['wod'] is Map) {
-      final wod = Map<String, dynamic>.from(data!['wod']);
-      try {
-        await LocalDb.putCache('wod', wod);
-      } catch (_) {}
-      return wod;
+  /// Today's WOD, posted by a coach. Null when it hasn't been posted (never an invented workout).
+  static Future<Map<String, dynamic>?> getTodayWod() async => (await getTodayWods()).today;
+
+  /// Today's WOD and, once coaches have posted it the night before, tomorrow's.
+  static Future<({Map<String, dynamic>? today, Map<String, dynamic>? tomorrow})> getTodayWods() async {
+    final data = await _object('get_today_wod', cacheKey: 'wod_today');
+    // A cached copy from yesterday must not be shown as today's WOD.
+    final today = dayKey(DateTime.now());
+    Map<String, dynamic>? pick(dynamic v) {
+      final m = _asMap(v);
+      if (m == null) return null;
+      final date = '${m['wod_date'] ?? m['date'] ?? ''}';
+      return date.isEmpty || date.compareTo(today) >= 0 ? m : null;
     }
-    if (lastFailureWasNetwork) {
-      try {
-        final cached = await LocalDb.getCache('wod');
-        if (cached?.value is Map) return Map<String, dynamic>.from(cached!.value as Map);
-      } catch (_) {}
-      return null;
-    }
-    for (final a in await getAnnouncements()) {
-      if (a is Map && RegExp(r'wod|workout', caseSensitive: false).hasMatch('${a['title']}')) {
-        return {'title': a['title'], 'details': a['message'] ?? a['text'] ?? ''};
-      }
-    }
-    return null;
+
+    final wod = pick(data?['wod']);
+    final tomorrow = pick(data?['tomorrow']);
+    // An older cache may hold tomorrow's WOD that is now today's.
+    if (wod == null && tomorrow != null && '${tomorrow['wod_date']}' == today) return (today: tomorrow, tomorrow: null);
+    return (today: wod, tomorrow: tomorrow);
   }
+
+  /// Coaches: the programmed WODs (last 14 days and ahead).
+  static Future<List<dynamic>> getWods() => _list(['get_wods'], 'wods');
+
+  static Future<bool> saveWod({required String date, required String title, required String details, required String scoreType}) async =>
+      await _call('POST', ['save_wod'], body: {'wod_date': date, 'title': title, 'details': details, 'score_type': scoreType}) != null;
+
+  static Future<bool> deleteWod(int id) async => await _call('POST', ['delete_wod'], body: {'id': id}) != null;
+
+  /// The results sheet for a WOD: `{wod: {...}, results: [...]}`.
+  static Future<Map<String, dynamic>?> getWodResults(int wodId) =>
+      _object('get_wod_results', query: {'wod_id': '$wodId'}, cacheKey: 'wod_results_$wodId');
+
+  /// Saves (or replaces) my result. [gender] ('male'/'female') sets my division (Rx - Men, …).
+  /// Returns the updated, ranked results, or null.
+  static Future<List<dynamic>?> saveWodResult({required int wodId, required String score, required bool rx, String notes = '', String? gender}) async {
+    final data = await _call('POST', ['save_wod_result'], body: {'wod_id': wodId, 'score': score, 'rx': rx, 'notes': notes, 'gender': ?gender});
+    return data == null ? null : (data['results'] as List<dynamic>? ?? []);
+  }
+
+  /// Fist bump a result (or take it back). Returns the new count and whether I bumped it.
+  static Future<({int bumps, bool bumped})?> toggleBump(int resultId) async {
+    final data = await _call('POST', ['toggle_bump'], body: {'result_id': resultId});
+    if (data == null) return null;
+    return (bumps: int.tryParse('${data['bumps']}') ?? 0, bumped: data['bumped'] == true);
+  }
+
+  /// My logged results, newest first (History).
+  static Future<List<dynamic>> getMyResults() => _list(['get_my_results'], 'results', cacheKey: 'my_results');
+
+  static Future<bool> deleteWodResult(int id) async => await _call('POST', ['delete_wod_result'], body: {'id': id}) != null;
+
+  /// Personal records: `{movements: [...with best], records: [...]}`.
+  static Future<Map<String, dynamic>?> getPersonalRecords() => _object('get_prs', cacheKey: 'prs');
+
+  static Future<Map<String, dynamic>?> savePersonalRecord({required int movementId, required String value, required String date}) =>
+      _call('POST', ['save_pr'], body: {'movement_id': movementId, 'record_value': value, 'recorded_date': date});
+
+  static Future<Map<String, dynamic>?> deletePersonalRecord(int id) => _call('POST', ['delete_pr'], body: {'id': id});
+
+  static Future<List<dynamic>> getChallenges() => _list(['get_challenges'], 'challenges', cacheKey: 'challenges');
+
+  static Future<Map<String, dynamic>?> getChallenge(int id) async =>
+      _asMap((await _object('get_challenge', query: {'id': '$id'}, cacheKey: 'challenge_$id'))?['challenge']);
+
+  /// Joins the challenge / updates my score. Returns the refreshed challenge, or null.
+  static Future<Map<String, dynamic>?> saveChallengeEntry({required int challengeId, required String score, String notes = ''}) async =>
+      _asMap((await _call('POST', ['save_challenge_entry'], body: {'challenge_id': challengeId, 'score': score, 'notes': notes}))?['challenge']);
+
+  static Future<bool> deleteChallengeEntry(int challengeId) async =>
+      await _call('POST', ['delete_challenge_entry'], body: {'challenge_id': challengeId}) != null;
+
+  static Future<bool> saveChallenge({
+    int? id,
+    required String title,
+    required String description,
+    required String scoreType,
+    required String startDate,
+    required String endDate,
+  }) async =>
+      await _call('POST', ['save_challenge'], body: {
+        'id': ?id,
+        'title': title,
+        'description': description,
+        'score_type': scoreType,
+        'start_date': startDate,
+        'end_date': endDate,
+      }) !=
+      null;
+
+  static Future<bool> deleteChallenge(int id) async => await _call('POST', ['delete_challenge'], body: {'id': id}) != null;
+
+  /// Consecutive weeks with at least one booked session.
+  static Future<WeekStreak?> getStreak() async {
+    final s = _asMap((await _object('get_streak', cacheKey: 'streak'))?['streak']);
+    return s == null ? null : WeekStreak.fromJson(s);
+  }
+
+  static Future<bool> postAnnouncement(String title, String message) async =>
+      await _call('POST', ['post_announcement'], body: {'title': title, 'message': message}) != null;
 
   /// Class schedule. Coaches receive only the classes assigned to them.
   static Future<List<dynamic>> getClasses() => _list(['get_classes', 'schedule'], 'classes', cacheKey: 'classes');

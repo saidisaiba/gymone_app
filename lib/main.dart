@@ -96,7 +96,7 @@ class _StartupScreenState extends State<StartupScreen> {
           children: [
             AppLogo(size: 96),
             SizedBox(height: 24),
-            CircularProgressIndicator(color: AppColors.lime),
+            CircularProgressIndicator(color: AppColors.brand),
           ],
         ),
       ),

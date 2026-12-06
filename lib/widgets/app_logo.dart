@@ -14,14 +14,14 @@ class AppLogo extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.lime, width: 1.5),
+        border: Border.all(color: AppColors.brand, width: 1.5),
       ),
       child: ClipOval(
         child: Image.asset(
           'assets/images/logo.png',
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) => Center(
-            child: Text('CF', style: TextStyle(color: AppColors.lime, fontWeight: FontWeight.bold, fontSize: size * 0.4)),
+            child: Text('CF', style: TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold, fontSize: size * 0.4)),
           ),
         ),
       ),

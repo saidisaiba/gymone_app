@@ -41,7 +41,7 @@ class _PaymentRequestsScreenState extends State<PaymentRequestsScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Reject payment'),
+          title: const Text('Reject Payment'),
           content: TextField(controller: c, decoration: const InputDecoration(labelText: 'Reason (shown to the member)')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
@@ -83,7 +83,7 @@ class _PaymentRequestsScreenState extends State<PaymentRequestsScreen> {
                   decoration: cardDecoration(),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${r['name'] ?? r['user_name'] ?? 'Member #${r['user_id']}'}',
-                        style: const TextStyle(color: AppColors.lime, fontWeight: FontWeight.bold, fontSize: 15)),
+                        style: const TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold, fontSize: 15)),
                     const SizedBox(height: 4),
                     Text('Phone: ${r['phone'] ?? '—'}', style: const TextStyle(color: Colors.white70)),
                     if ('${r['reference'] ?? ''}'.isNotEmpty) Text('MoMo ref: ${r['reference']}', style: const TextStyle(color: Colors.white70)),

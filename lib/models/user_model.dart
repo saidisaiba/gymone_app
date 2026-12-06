@@ -23,6 +23,9 @@ class UserModel {
   final String expiryDate;
   final String membershipType;
 
+  /// First sign-in: the member must update phone, birthdate and password before using the app.
+  final bool needsProfileSetup;
+
   UserModel({
     required this.id,
     required this.name,
@@ -36,6 +39,7 @@ class UserModel {
     this.isActive = false,
     this.expiryDate = 'N/A',
     this.membershipType = '',
+    this.needsProfileSetup = false,
   }) : serverRole = serverRole ?? role;
 
   bool get isAdmin => role == 'admin';
@@ -81,6 +85,7 @@ class UserModel {
       isActive: active,
       expiryDate: expiry.isEmpty ? 'N/A' : expiry,
       membershipType: _str(pick('membership_type')),
+      needsProfileSetup: _truthy(json['needs_profile_setup']),
     );
   }
 
@@ -96,6 +101,7 @@ class UserModel {
         'is_active': isActive ? 1 : 0,
         'expiry_date': expiryDate,
         'membership_type': membershipType,
+        'needs_profile_setup': needsProfileSetup,
       };
 
   UserModel copyWith({bool? isActive, String? expiryDate}) => UserModel(
@@ -111,5 +117,6 @@ class UserModel {
         isActive: isActive ?? this.isActive,
         expiryDate: expiryDate ?? this.expiryDate,
         membershipType: membershipType,
+        needsProfileSetup: needsProfileSetup,
       );
 }

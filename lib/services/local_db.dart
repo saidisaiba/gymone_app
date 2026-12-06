@@ -276,6 +276,12 @@ class LocalDb {
     return rows.map(PersonalRecord.fromRow).toList();
   }
 
+  /// Every PR saved on this phone (older app versions kept PRs only on the device).
+  static Future<List<PersonalRecord>> allRecords(int userId) async {
+    final rows = await (await db).query('personal_records', where: 'user_id=?', whereArgs: [userId], orderBy: 'day ASC, id ASC');
+    return rows.map(PersonalRecord.fromRow).toList();
+  }
+
   static Future<List<PersonalRecord>> recordHistory(int userId, String movement) async {
     final rows = await (await db).query('personal_records',
         where: 'user_id=? AND lower(movement)=lower(?)', whereArgs: [userId, movement], orderBy: 'day ASC, id ASC');
