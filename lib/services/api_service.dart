@@ -55,12 +55,23 @@ class ApiService {
     };
   }
 
-  static Future<_Reply> _send(String method, String action, Map<String, String>? query, Map<String, dynamic>? body) async {
+  static Future<_Reply> _send(String method, String action, Map<String, String>? query, Map<String, dynamic>? body,
+      {http.MultipartFile? file}) async {
     try {
       final headers = await _headers();
-      final response = method == 'GET'
-          ? await client.get(_uri(action, query), headers: headers).timeout(timeoutDuration)
-          : await client.post(_uri(action, query), headers: headers, body: jsonEncode(body ?? {})).timeout(timeoutDuration);
+      final http.Response response;
+      if (file != null) {
+        // Uploads: multipart/form-data with the other fields as plain form fields.
+        final request = http.MultipartRequest('POST', _uri(action, query))
+          ..headers.addAll(headers..remove('Content-Type'))
+          ..fields.addAll({for (final e in (body ?? const {}).entries) e.key: '${e.value}'})
+          ..files.add(file);
+        response = await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 60)));
+      } else {
+        response = method == 'GET'
+            ? await client.get(_uri(action, query), headers: headers).timeout(timeoutDuration)
+            : await client.post(_uri(action, query), headers: headers, body: jsonEncode(body ?? {})).timeout(timeoutDuration);
+      }
       Map<String, dynamic>? data;
       try {
         final decoded = jsonDecode(response.body);
@@ -82,10 +93,10 @@ class ApiService {
   /// Tries each action name in turn; returns the decoded body on success, otherwise null
   /// with [lastError] set.
   static Future<Map<String, dynamic>?> _call(String method, List<String> actions,
-      {Map<String, String>? query, Map<String, dynamic>? body}) async {
+      {Map<String, String>? query, Map<String, dynamic>? body, http.MultipartFile? file}) async {
     late _Reply reply;
     for (final action in actions) {
-      reply = await _send(method, action, query, body);
+      reply = await _send(method, action, query, body, file: file);
       final unknown = reply.status == 404 && _unknownAction.hasMatch(reply.message);
       if (!unknown) break;
     }
@@ -228,7 +239,24 @@ class ApiService {
     return UserModel.fromJson(json);
   }
 
+  /// Sends a new profile picture (JPEG bytes). Returns the updated user.
+  static Future<UserModel?> uploadAvatar(List<int> jpegBytes) async {
+    final data = await _call('POST', ['upload_avatar'],
+        file: http.MultipartFile.fromBytes('photo', jpegBytes, filename: 'avatar.jpg'));
+    if (data?['user'] is! Map) return null;
+    final userJson = Map<String, dynamic>.from(data!['user']);
+    await StorageService.cacheUserSession(userJson);
+    return UserModel.fromJson(userJson);
+  }
+
   // ------------------------------------------------------------------ payments
+
+  /// How to pay the gym with MTN MoMo Pay (merchant code and the code to dial).
+  /// Falls back to the standard MoMo Pay menu if the server doesn't say.
+  static Future<MomoInfo> getPaymentInfo() async {
+    final data = await _object('payment_info', cacheKey: 'payment_info');
+    return MomoInfo.fromJson(data ?? const {});
+  }
 
   /// Member: submits a MoMo payment for the gym to confirm (status stays pending).
   /// Admin: pass the member's [userId] to record a verified payment immediately.
@@ -452,6 +480,51 @@ class ApiService {
             waterGoal: n(m['water_goal'], 8),
           ),
     ];
+  }
+}
+
+/// MTN MoMo Pay details for paying the gym.
+class MomoInfo {
+  static const defaultUssd = '*182*8*1#';
+
+  final String merchantCode;
+  final String merchantName;
+  final String ussd;
+  final String price;
+
+  const MomoInfo({this.merchantCode = '', this.merchantName = 'CrossFit 1000 Hills', this.ussd = defaultUssd, this.price = ''});
+
+  factory MomoInfo.fromJson(Map<String, dynamic> j) {
+    final code = '${j['merchant_code'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '');
+    final ussd = '${j['ussd'] ?? ''}'.trim();
+    final name = '${j['merchant_name'] ?? ''}'.trim();
+    return MomoInfo(
+      merchantCode: code,
+      merchantName: name.isEmpty ? 'CrossFit 1000 Hills' : name,
+      // Only digits, * and # may be dialled.
+      ussd: RegExp(r'^[0-9*#]{3,40}$').hasMatch(ussd) ? ussd : (code.isEmpty ? defaultUssd : '*182*8*1*$code#'),
+      price: '${j['price'] ?? ''}'.trim(),
+    );
+  }
+
+  /// Picks the transaction ID out of a pasted MoMo SMS (or returns the text if it already
+  /// looks like an ID). Returns '' if nothing usable is found.
+  static String extractReference(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return '';
+    if (RegExp(r'^[A-Za-z0-9]{6,30}$').hasMatch(t)) return t;
+    // "Financial Transaction Id: 12345678901", "Ref: AB12CD34", "TxId 123456789" ...
+    // Most specific label first, so a "Merchant ID" in the same SMS isn't picked.
+    for (final label in [r'transaction\s*id|txn\s*id|txid', r'ref(?:erence)?(?:\s*(?:no|number))?', r'(?<!merchant\s)id']) {
+      for (final m in RegExp('\\b(?:$label)\\s*[:.#]?\\s*([A-Za-z0-9]{6,30})\\b', caseSensitive: false).allMatches(t)) {
+        final id = m.group(1)!;
+        if (RegExp(r'\d').hasMatch(id)) return id;
+      }
+    }
+    // Otherwise the longest run of 8+ digits that isn't a phone number or an amount.
+    final runs = RegExp(r'(?<![\d+])\d{8,20}(?!\d)').allMatches(t).map((m) => m.group(0)!).where((d) => !d.startsWith('2507') && !d.startsWith('07')).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    return runs.isEmpty ? '' : runs.first;
   }
 }
 

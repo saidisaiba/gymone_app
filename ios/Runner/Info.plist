@@ -10,6 +10,10 @@
 	<string>CrossFit 1000 Hills</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take your profile picture so your coaches can recognise you.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose your profile picture from your photos.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>CrossFit 1000 Hills counts your daily steps to track your activity goals.</string>
 	<key>CFBundleExecutable</key>

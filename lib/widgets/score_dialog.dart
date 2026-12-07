@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../models/training.dart';
@@ -23,7 +24,14 @@ Future<ScoreEntry?> showScoreDialog(
   String? initialGender,
   String saveLabel = 'Save',
 }) {
-  final scoreC = TextEditingController(text: initialScore);
+  // Phone number pads have no ":" or "+" key, so time and rounds + reps get one number
+  // box per part, joined into "4:35" / "12+5" for the server.
+  final split = ScoreParts.split(type, initialScore);
+  final scoreC = TextEditingController(text: split.length == 1 ? split[0] : '');
+  final partCs = [for (final p in split.length > 1 ? split : const <String>[]) TextEditingController(text: p)];
+  if (partCs.isEmpty && type.usesParts) {
+    partCs.addAll(List.generate(ScoreParts.labels(type).length, (_) => TextEditingController()));
+  }
   final notesC = TextEditingController(text: initialNotes);
   var rx = initialRx;
   var gender = initialGender;
@@ -35,7 +43,7 @@ Future<ScoreEntry?> showScoreDialog(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
         void submit() {
-          final s = scoreC.text.trim();
+          final s = type.usesParts ? ScoreParts.join(type, [for (final c in partCs) c.text]) : scoreC.text.trim();
           if (!type.accepts(s)) {
             setState(() => error = 'Enter the result as ${type.hint}.');
             return;
@@ -58,13 +66,49 @@ Future<ScoreEntry?> showScoreDialog(
                   Text(description, style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4)),
                   const SizedBox(height: 14),
                 ],
-                TextField(
-                  controller: scoreC,
-                  autofocus: true,
-                  keyboardType: type == ScoreType.other ? TextInputType.text : const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: 'Score (${type.label})', hintText: type.hint, errorText: error),
-                  onSubmitted: (_) => submit(),
-                ),
+                if (type.usesParts) ...[
+                  Text('Score (${type.label})', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                  const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var i = 0; i < partCs.length; i++) ...[
+                        if (i > 0)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+                            child: Text(type == ScoreType.time ? ':' : '+',
+                                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                          ),
+                        Expanded(
+                          child: TextField(
+                            key: ValueKey('score_part_$i'),
+                            controller: partCs[i],
+                            autofocus: i == 0,
+                            textAlign: TextAlign.center,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                            textInputAction: i == partCs.length - 1 ? TextInputAction.done : TextInputAction.next,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                            decoration: InputDecoration(labelText: ScoreParts.labels(type)[i], hintText: '0'),
+                            onSubmitted: (_) => i == partCs.length - 1 ? submit() : null,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(error!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+                    ),
+                ] else
+                  TextField(
+                    controller: scoreC,
+                    autofocus: true,
+                    keyboardType: type == ScoreType.other ? TextInputType.text : const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: 'Score (${type.label})', hintText: type.hint, errorText: error),
+                    onSubmitted: (_) => submit(),
+                  ),
                 if (askRx) ...[
                   const SizedBox(height: 12),
                   SegmentedButton<bool>(

@@ -48,8 +48,8 @@ class WeekStreak {
 
 /// How a WOD, benchmark or challenge is scored.
 enum ScoreType {
-  time('For Time', 'mm:ss, e.g. 4:35'),
-  roundsReps('Rounds + Reps', 'rounds+reps, e.g. 12+5'),
+  time('For Time', 'minutes and seconds, e.g. 4 min 35 sec'),
+  roundsReps('Rounds + Reps', 'rounds and reps, e.g. 12 rounds + 5 reps'),
   reps('Reps', 'total reps, e.g. 250'),
   weight('Weight (kg)', 'kg, e.g. 102.5'),
   other('Other', 'your result');
@@ -77,6 +77,49 @@ enum ScoreType {
       weight => RegExp(r'^\d{1,4}(\.\d{1,2})?(\s*kgs?)?$').hasMatch(s) && (double.tryParse(s.replaceAll(RegExp(r'\s*kgs?$'), '')) ?? 0) > 0,
       other => s.length <= 50,
     };
+  }
+}
+
+extension ScoreTypeParts on ScoreType {
+  /// Entered as separate number boxes (minutes : seconds, rounds + reps).
+  bool get usesParts => this == ScoreType.time || this == ScoreType.roundsReps;
+}
+
+/// Splits a time or rounds + reps score into number boxes and joins them back
+/// into the text the server expects ("4:35", "12+5").
+class ScoreParts {
+  static List<String> labels(ScoreType type) => switch (type) {
+        ScoreType.time => const ['Min', 'Sec'],
+        ScoreType.roundsReps => const ['Rounds', 'Reps'],
+        _ => const ['Score'],
+      };
+
+  /// "4:35" -> ["4", "35"], "1:02:03" -> ["62", "03"], "12+5" -> ["12", "5"].
+  static List<String> split(ScoreType type, String score) {
+    final s = score.trim();
+    if (!type.usesParts) return [s];
+    if (s.isEmpty) return const [];
+    if (type == ScoreType.time) {
+      final p = s.split(':').map((e) => int.tryParse(e.trim())).toList();
+      if (p.contains(null) || p.length < 2 || p.length > 3) return const [];
+      final total = p.length == 3 ? p[0]! * 3600 + p[1]! * 60 + p[2]! : p[0]! * 60 + p[1]!;
+      return ['${total ~/ 60}', (total % 60).toString().padLeft(2, '0')];
+    }
+    final p = s.split('+').map((e) => int.tryParse(e.trim())).toList();
+    if (p.contains(null) || p.isEmpty || p.length > 2) return const [];
+    return ['${p[0]}', '${p.length == 2 ? p[1] : 0}'];
+  }
+
+  /// Joins the boxes. Empty boxes count as 0; seconds over 59 roll into minutes.
+  /// Returns '' when nothing was entered.
+  static String join(ScoreType type, List<String> parts) {
+    final n = parts.map((p) => int.tryParse(p.trim()) ?? 0).toList();
+    if (n.every((v) => v == 0)) return '';
+    if (type == ScoreType.time) {
+      final total = n[0] * 60 + n[1];
+      return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
+    }
+    return '${n[0]}+${n[1]}';
   }
 }
 

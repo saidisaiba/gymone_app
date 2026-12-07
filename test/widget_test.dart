@@ -7,6 +7,8 @@ import 'package:gymone_app/models/training.dart';
 import 'package:gymone_app/models/user_model.dart';
 import 'package:gymone_app/screens/client_dashboard_screen.dart';
 import 'package:gymone_app/screens/login_screen.dart';
+import 'package:gymone_app/screens/momo_payment_screen.dart';
+import 'package:gymone_app/widgets/score_dialog.dart';
 import 'package:gymone_app/screens/wod_screen.dart';
 import 'package:gymone_app/screens/wod_timer_screen.dart';
 import 'package:gymone_app/services/api_service.dart';
@@ -211,6 +213,97 @@ void main() {
     expect(titleCase('my upcoming classes'), 'My Upcoming Classes');
   });
 
+  test('time and rounds + reps are entered as number boxes', () {
+    expect(ScoreParts.join(ScoreType.time, ['4', '35']), '4:35');
+    expect(ScoreParts.join(ScoreType.time, ['', '95']), '1:35'); // 95 s rolls into minutes
+    expect(ScoreParts.join(ScoreType.time, ['62', '3']), '62:03');
+    expect(ScoreParts.join(ScoreType.time, ['', '']), '');
+    expect(ScoreParts.join(ScoreType.roundsReps, ['12', '5']), '12+5');
+    expect(ScoreParts.join(ScoreType.roundsReps, ['12', '']), '12+0');
+    expect(ScoreParts.split(ScoreType.time, '4:35'), ['4', '35']);
+    expect(ScoreParts.split(ScoreType.time, '1:02:03'), ['62', '03']);
+    expect(ScoreParts.split(ScoreType.roundsReps, '12+5'), ['12', '5']);
+    expect(ScoreParts.split(ScoreType.roundsReps, '12'), ['12', '0']);
+    for (final s in ['4:35', '62:03', '1:35']) {
+      expect(ScoreType.time.accepts(s), isTrue, reason: s);
+    }
+  });
+
+  testWidgets('score dialog: time needs no ":" key', (tester) async {
+    ScoreEntry? entry;
+    await tester.pumpWidget(CrossFitApp(
+      home: Builder(
+        builder: (ctx) => TextButton(
+          onPressed: () async => entry = await showScoreDialog(ctx, title: 'Fran', type: ScoreType.time),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Min'), findsOneWidget);
+    expect(find.text('Sec'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('score_part_0')), '4');
+    await tester.enterText(find.byKey(const ValueKey('score_part_1')), '3:5'); // only digits are kept
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(entry?.score, '4:35');
+  });
+
+  test('MoMo: transaction ID is picked out of the SMS', () {
+    expect(MomoInfo.extractReference('12345678901'), '12345678901');
+    expect(
+        MomoInfo.extractReference('*164*S*Y\'ello, you have paid 30000 RWF to CROSSFIT 1000 HILLS (Merchant ID 123456) from 250788123456. '
+            'Your new balance: 1200 RWF. Fee was 0 RWF. Financial Transaction Id: 23456789012.'),
+        '23456789012');
+    expect(MomoInfo.extractReference('Payment done. Ref: AB12CD34EF'), 'AB12CD34EF');
+    expect(MomoInfo.extractReference('Paid 5000 RWF from 0788123456 txn 98765432109'), '98765432109');
+    expect(MomoInfo.extractReference('hello'), '');
+    expect(MomoInfo.fromJson({'merchant_code': '123456', 'ussd': '*182*8*1*123456#'}).ussd, '*182*8*1*123456#');
+    expect(MomoInfo.fromJson({}).ussd, '*182*8*1#');
+    expect(MomoInfo.fromJson({'merchant_code': '777', 'ussd': 'javascript:x'}).ussd, '*182*8*1*777#');
+  });
+
+  testWidgets('MoMo Pay: member pays then submits the SMS reference', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    Map? sent;
+    ApiService.client = MockClient((req) async {
+      final action = req.url.queryParameters['action'];
+      if (action == 'payment_info') {
+        return http.Response(
+            jsonEncode({'status': 'success', 'merchant_code': '123456', 'merchant_name': 'CrossFit 1000 Hills', 'ussd': '*182*8*1*123456#', 'price': '30,000 RWF'}),
+            200);
+      }
+      if (action == 'pay') {
+        sent = jsonDecode(req.body) as Map;
+        return http.Response(jsonEncode({'status': 'success', 'pending': true, 'message': 'Payment sent.'}), 200);
+      }
+      return http.Response(jsonEncode({'status': 'success'}), 200);
+    });
+    final user = UserModel.fromJson({'id': 5, 'name': 'Test Member', 'role': 'user', 'phone_number': '+250788123456'});
+    await tester.pumpWidget(CrossFitApp(home: MomoPaymentScreen(user: user)));
+    await tester.pumpAndSettle();
+    expect(find.text('123456'), findsOneWidget);
+    expect(find.text('30,000 RWF'), findsOneWidget);
+    expect(find.textContaining('*182*8*1*123456#'), findsOneWidget);
+
+    // A reference is required.
+    await tester.ensureVisible(find.text('Submit Payment'));
+    await tester.tap(find.text('Submit Payment'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('transaction ID'), findsWidgets);
+    expect(sent, isNull);
+
+    await tester.enterText(find.byKey(const ValueKey('momo_reference')), '23456789012');
+    await tester.ensureVisible(find.text('Submit Payment'));
+    await tester.tap(find.text('Submit Payment'));
+    await tester.pumpAndSettle();
+    expect(sent?['phone'], '+250788123456');
+    expect(sent?['reference'], '23456789012');
+  });
+
   test("today's and tomorrow's WOD come from the coach's post", () async {
     final today = dayKey(DateTime.now());
     final tomorrow = dayKey(DateTime.now().add(const Duration(days: 1)));
@@ -241,6 +334,8 @@ void main() {
       return http.Response(jsonEncode({'status': 'success', ...body}), 200);
     });
     final user = UserModel.fromJson({'id': 5, 'name': 'Test Member', 'role': 'user', 'is_active': 1, 'expiry_date': '2099-01-01'});
+    // Already reminded about a profile picture today.
+    SharedPreferences.setMockInitialValues({'avatar_reminded_5': DateTime.now().toIso8601String().substring(0, 10)});
     await tester.pumpWidget(CrossFitApp(home: ClientDashboardScreen(user: user)));
     await tester.pumpAndSettle();
 
@@ -346,6 +441,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('SAVE AND CONTINUE'));
     await tester.tap(find.text('SAVE AND CONTINUE'));
+    await tester.pumpAndSettle();
+    // No picture yet: the app explains why and offers to add one.
+    expect(find.text('Add Your Profile Picture'), findsWidgets);
+    expect(sent, isNull);
+    await tester.tap(find.text('Skip For Now'));
     await tester.pumpAndSettle();
 
     // The dashboard starts the step counter, whose phone database is unavailable in unit tests.

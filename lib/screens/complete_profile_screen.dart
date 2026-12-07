@@ -1,12 +1,14 @@
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../app_session.dart';
 import '../models/user_model.dart';
 import '../services/api_service.dart';
+import '../services/avatar_service.dart';
 import '../services/local_db.dart' show dayKey;
 import '../theme.dart';
-import '../widgets/app_logo.dart';
+import '../widgets/member_avatar.dart';
 
 /// First sign-in: members confirm their phone number and birthdate and choose their own
 /// password before they can use the app. There is no way around it except signing out.
@@ -25,6 +27,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _new = TextEditingController();
   final _confirm = TextEditingController();
   DateTime? _birthdate;
+  Uint8List? _photo;
+  bool _photoSkipped = false;
   bool _saving = false;
   bool _obscure = true;
   String? _error;
@@ -64,6 +68,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       setState(() => _error = 'Select your birthdate.');
       return;
     }
+    if (_photo == null && !_photoSkipped && !await _askForPhoto()) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     final user = await ApiService.completeProfile(
       phone: _phone.text.trim(),
@@ -79,9 +85,71 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       });
       return;
     }
+    // The picture goes up with the new session token. If that fails it stays on the
+    // phone and is uploaded later, so it never blocks getting into the app.
+    var latest = user;
+    if (_photo != null) latest = await AvatarService.save(user.id, _photo!) ?? user;
+    if (!mounted) return;
     showMessage(context, 'Your profile is up to date. Welcome! 💪');
-    openDashboard(user);
+    openDashboard(latest);
   }
+
+  Future<void> _pickPhoto() async {
+    final bytes = await pickProfilePhoto(context);
+    if (bytes != null && mounted) setState(() => (_photo = bytes, _error = null));
+  }
+
+  /// No picture yet: explain why it matters. Returns true to continue without one.
+  Future<bool> _askForPhoto() async {
+    final add = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add Your Profile Picture', style: TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold)),
+        content: const Text(
+          'Your coaches use your picture to recognise you in class, and it appears next to your results on the leaderboard.',
+          style: TextStyle(color: Colors.white70, height: 1.4),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Skip For Now', style: TextStyle(color: Colors.grey))),
+          ElevatedButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.photo_camera), label: const Text('Add Photo')),
+        ],
+      ),
+    );
+    if (!mounted) return false;
+    if (add == true) {
+      await _pickPhoto();
+      return _photo != null;
+    }
+    _photoSkipped = add == false;
+    return _photoSkipped;
+  }
+
+  Widget _photoPicker() => Center(
+        child: Column(children: [
+          GestureDetector(
+            key: const ValueKey('profile_photo'),
+            onTap: _pickPhoto,
+            child: Stack(clipBehavior: Clip.none, children: [
+              CircleAvatar(
+                radius: 52,
+                backgroundColor: AppColors.surfaceHigh,
+                foregroundImage: _photo != null ? MemoryImage(_photo!) : null,
+                child: const Icon(Icons.person, size: 56, color: AppColors.textMuted),
+              ),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: AppColors.brand, shape: BoxShape.circle, border: Border.all(color: AppColors.background, width: 3)),
+                  child: const Icon(Icons.photo_camera, size: 20, color: Colors.white),
+                ),
+              ),
+            ]),
+          ),
+          TextButton(onPressed: _pickPhoto, child: Text(_photo == null ? 'Add Your Profile Picture' : 'Change Picture')),
+        ]),
+      );
 
   InputDecoration _decoration(String label, IconData icon, {Widget? suffix}) =>
       InputDecoration(labelText: label, prefixIcon: Icon(icon, color: AppColors.brand), suffixIcon: suffix);
@@ -106,8 +174,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                const Center(child: AppLogo(size: 80)),
-                const SizedBox(height: 16),
+                _photoPicker(),
+                const SizedBox(height: 8),
                 Text(
                   'Welcome, ${widget.user.name.split(' ').first}!',
                   textAlign: TextAlign.center,
@@ -115,7 +183,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Before you start, please confirm your phone number and birthdate and choose your own password.',
+                  'Before you start, please add your profile picture, confirm your phone number and birthdate, and choose your own password.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.textMuted, height: 1.4),
                 ),

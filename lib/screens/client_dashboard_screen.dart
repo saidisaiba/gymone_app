@@ -5,13 +5,16 @@ import '../app_session.dart';
 import '../models/training.dart';
 import '../models/user_model.dart';
 import '../services/api_service.dart';
+import '../services/avatar_service.dart';
 import '../services/step_tracker.dart';
 import '../theme.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/common.dart';
+import '../widgets/member_avatar.dart';
 import '../widgets/membership_banner.dart';
 import 'activity_screen.dart';
 import 'challenges_screen.dart';
+import 'momo_payment_screen.dart';
 import 'personal_records_screen.dart';
 import 'schedule_screen.dart';
 import 'wod_screen.dart';
@@ -42,6 +45,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   WeekStreak? _streak;
   bool _loading = true;
   bool _offline = false;
+  bool _photoChecked = false;
 
   @override
   void initState() {
@@ -73,70 +77,42 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
       _offline = offline;
       _loading = false;
     });
+    if (!_photoChecked) {
+      _photoChecked = true;
+      _photoChecks();
+    }
   }
 
   void _open(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen)).then((_) => _refresh());
 
-  Future<void> _renewMembership() async {
-    final phoneC = TextEditingController(text: _user.phoneNumber);
-    final refC = TextEditingController();
-    final ok = await showDialog<bool>(
+  Future<void> _changePhoto() async {
+    final updated = await changeProfilePhoto(context, _user);
+    if (updated != null && mounted) setState(() => _user = updated);
+  }
+
+  /// Sends a picture taken offline, and once a day reminds members without one.
+  Future<void> _photoChecks() async {
+    final sent = await AvatarService.uploadPending(_user.id);
+    if (sent != null && mounted) setState(() => _user = sent);
+    if (!mounted || _offline || !await AvatarService.shouldRemind(_user) || !mounted) return;
+    final add = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.phone_android, color: AppColors.brand),
-            SizedBox(width: 10),
-            Text(
-              'MoMo Payment',
-              style: TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'After paying by Mobile Money, enter the phone number you paid with and the transaction ID from the MoMo SMS. The gym team will confirm your payment and activate your membership.',
-                style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: phoneC,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'MoMo Phone Number',
-                  hintText: '+2507…',
-                  prefixIcon: Icon(Icons.phone, color: AppColors.brand),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: refC,
-                decoration: const InputDecoration(
-                  labelText: 'Transaction ID (From SMS)',
-                  prefixIcon: Icon(Icons.receipt, color: AppColors.brand),
-                ),
-              ),
-            ],
-          ),
-        ),
+        title: const Text('Add Your Profile Picture', style: TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold)),
+        content: const Text('Help your coaches recognise you and put a face next to your results.',
+            style: TextStyle(color: Colors.white70, height: 1.4)),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, phoneC.text.trim().isNotEmpty), child: const Text('Submit Payment')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Later', style: TextStyle(color: Colors.grey))),
+          ElevatedButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.photo_camera), label: const Text('Add Photo')),
         ],
       ),
     );
-    if (ok != true) return;
-    final result = await ApiService.pay(userId: _user.id.toString(), phone: phoneC.text.trim(), reference: refC.text.trim());
-    if (!mounted) return;
-    // Payments are confirmed by the gym team, so show the server's own message.
-    showMessage(context, result?['message']?.toString() ?? ApiService.lastError, error: result == null);
-    if (result != null) _refresh();
+    if (add == true && mounted) await _changePhoto();
+  }
+
+  Future<void> _renewMembership() async {
+    final paid = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => MomoPaymentScreen(user: _user)));
+    if (paid == true && mounted) _refresh();
   }
 
   @override
@@ -162,7 +138,13 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
             ),
           ],
         ),
-        actions: [IconButton(icon: const Icon(Icons.logout), tooltip: 'Sign Out', onPressed: () => signOut())],
+        actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: MemberAvatar(key: const ValueKey('dashboard_avatar'), user: _user, radius: 18, showCameraBadge: true, onTap: _changePhoto),
+          ),
+          IconButton(icon: const Icon(Icons.logout), tooltip: 'Sign Out', onPressed: () => signOut()),
+        ],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
