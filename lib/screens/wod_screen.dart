@@ -100,7 +100,11 @@ class _WodScreenState extends State<WodScreen> {
             SizedBox(
               height: 52,
               child: ElevatedButton(
-                onPressed: canLog ? () => _push(ResultsScreen(wod: wod, openLogDialog: true)) : null,
+                onPressed: wod == null
+                    ? null
+                    : canLog
+                        ? () => _push(ResultsScreen(wod: wod, openLogDialog: true))
+                        : () => showMessage(context, "This is tomorrow's WOD. You can log your result tomorrow.", error: true),
                 child: Text(wod != null && !canLog ? 'Log Result (On The Day)' : 'Log Result', style: const TextStyle(fontSize: 16, letterSpacing: 0.5)),
               ),
             ),
@@ -269,6 +273,12 @@ class _ResultsScreenState extends State<ResultsScreen> {
     });
   }
 
+  void _explainNotYet() {
+    final date = DateTime.tryParse('${widget.wod['wod_date'] ?? ''}');
+    final day = date == null ? 'the day of the WOD' : DateFormat('EEEE d MMMM').format(date);
+    showMessage(context, 'This WOD is for $day. You can log your result from that day.', error: true);
+  }
+
   Future<void> _bump(Map r) async {
     final id = int.tryParse('${r['id']}') ?? 0;
     // Show it straight away, then confirm with the server.
@@ -314,13 +324,14 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Results')),
-      floatingActionButton: _canLog
-          ? FloatingActionButton.extended(
-              onPressed: _logResult,
-              icon: Icon(mine == null ? Icons.add : Icons.edit),
-              label: Text(mine == null ? 'Log Result' : 'Update My Result'),
-            )
-          : null,
+      // Always visible: for a WOD dated later, tapping explains when results open.
+      floatingActionButton: FloatingActionButton.extended(
+        key: const ValueKey('log_result'),
+        onPressed: _canLog ? _logResult : _explainNotYet,
+        backgroundColor: _canLog ? null : AppColors.surfaceHigh,
+        icon: Icon(mine == null ? Icons.add : Icons.edit),
+        label: Text(mine == null ? 'Log Result' : 'Update My Result'),
+      ),
       body: RefreshIndicator(
         color: AppColors.brand,
         onRefresh: _load,
@@ -349,7 +360,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 else if (_results.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(12),
-                    child: InfoCard(_canLog ? 'No results yet — be the first on the board!' : 'You can log your result on the day of the WOD.',
+                    child: InfoCard(_canLog ? 'No results yet — tap Log Result to be the first on the board!' : 'This WOD is for a later day. Results open on the day of the WOD.',
                         icon: Icons.emoji_events_outlined),
                   )
                 else

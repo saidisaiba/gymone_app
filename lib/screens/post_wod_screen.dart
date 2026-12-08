@@ -35,8 +35,11 @@ class _PostWodScreenState extends State<PostWodScreen> {
   }
 
   Future<void> _edit([Map? wod]) async {
-    final tomorrow = DateTime.now().add(const Duration(days: 1));
-    var date = DateTime.tryParse('${wod?['wod_date'] ?? ''}') ?? tomorrow;
+    // New WOD: today if today has none yet, otherwise tomorrow (posted the night before).
+    final now = DateTime.now();
+    final todayPosted = _wods.any((w) => '${(w as Map)['wod_date']}' == dayKey(now));
+    final suggested = todayPosted ? now.add(const Duration(days: 1)) : now;
+    var date = DateTime.tryParse('${wod?['wod_date'] ?? ''}') ?? DateTime(suggested.year, suggested.month, suggested.day);
     var type = ScoreType.parse(wod?['score_type'] ?? 'time');
     final titleC = TextEditingController(text: '${wod?['title'] ?? ''}');
     final detailsC = TextEditingController(text: '${wod?['details'] ?? ''}');
@@ -52,7 +55,11 @@ class _PostWodScreenState extends State<PostWodScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               OutlinedButton.icon(
                 icon: const Icon(Icons.event),
-                label: Text(DateFormat('EEEE d MMM yyyy').format(date)),
+                label: Text(switch (dayKey(date)) {
+                  final d when d == dayKey(DateTime.now()) => 'Today • ${DateFormat('EEE d MMM').format(date)}',
+                  final d when d == dayKey(DateTime.now().add(const Duration(days: 1))) => 'Tomorrow • ${DateFormat('EEE d MMM').format(date)}',
+                  _ => DateFormat('EEEE d MMM yyyy').format(date),
+                }),
                 onPressed: () async {
                   final picked = await showDatePicker(
                     context: ctx,

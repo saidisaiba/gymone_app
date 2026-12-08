@@ -393,6 +393,28 @@ void main() {
     expect(find.text('Update My Result'), findsOneWidget);
   });
 
+  testWidgets('Log Result is always on the Results sheet', (tester) async {
+    ApiService.client = MockClient((req) async => http.Response(jsonEncode({'status': 'success', 'results': []}), 200));
+    // Today's WOD: the button opens the score form.
+    await tester.pumpWidget(CrossFitApp(home: ResultsScreen(wod: {'id': 1, 'wod_date': dayKey(DateTime.now()), 'title': 'Fran', 'score_type': 'time'})));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('log_result')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('log_result')));
+    await tester.pumpAndSettle();
+    expect(find.text('Min'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Tomorrow's WOD: the button is still there and explains when results open.
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await tester.pumpWidget(CrossFitApp(home: ResultsScreen(key: UniqueKey(), wod: {'id': 2, 'wod_date': dayKey(tomorrow), 'title': 'Grace', 'score_type': 'time'})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('log_result')));
+    await tester.pump();
+    expect(find.textContaining('You can log your result from that day'), findsOneWidget);
+    expect(find.text('Min'), findsNothing);
+  });
+
   testWidgets('first sign-in: member must complete profile before the dashboard', (tester) async {
     tester.view.physicalSize = const Size(1080, 2600);
     tester.view.devicePixelRatio = 2.0;
