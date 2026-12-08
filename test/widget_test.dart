@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:gymone_app/main.dart';
 import 'package:gymone_app/models/training.dart';
 import 'package:gymone_app/models/user_model.dart';
+import 'package:gymone_app/screens/app_guide_screen.dart';
 import 'package:gymone_app/screens/client_dashboard_screen.dart';
 import 'package:gymone_app/screens/login_screen.dart';
 import 'package:gymone_app/screens/momo_payment_screen.dart';
@@ -334,8 +335,8 @@ void main() {
       return http.Response(jsonEncode({'status': 'success', ...body}), 200);
     });
     final user = UserModel.fromJson({'id': 5, 'name': 'Test Member', 'role': 'user', 'is_active': 1, 'expiry_date': '2099-01-01'});
-    // Already reminded about a profile picture today.
-    SharedPreferences.setMockInitialValues({'avatar_reminded_5': DateTime.now().toIso8601String().substring(0, 10)});
+    // Already saw the guide, and already reminded about a profile picture today.
+    SharedPreferences.setMockInitialValues({'guide_seen_5': true, 'avatar_reminded_5': DateTime.now().toIso8601String().substring(0, 10)});
     await tester.pumpWidget(CrossFitApp(home: ClientDashboardScreen(user: user)));
     await tester.pumpAndSettle();
 
@@ -472,6 +473,35 @@ void main() {
 
     // The dashboard starts the step counter, whose phone database is unavailable in unit tests.
     tester.takeException();
+
+    // First time in: the guide walks the member through the app.
+    expect(find.text('How GymOne Works'), findsOneWidget);
+    expect(find.text('Welcome To GymOne'), findsOneWidget);
+    for (var i = 1; i < AppGuideScreen.pages.length; i++) {
+      await tester.tap(find.byKey(const ValueKey('guide_next')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Your Profile Picture'), findsOneWidget);
+    await tester.tap(find.text("Let's Go! 💪"));
+    await tester.pumpAndSettle();
+    tester.takeException();
+    expect(find.text('How GymOne Works'), findsNothing);
+    // Still no picture: the reminder follows the guide.
+    if (find.text('Later').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Later'));
+      await tester.pumpAndSettle();
+    }
+
+    // The ? button opens the guide again, and Skip closes it.
+    await tester.tap(find.byKey(const ValueKey('open_guide')));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome To GymOne'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('guide_skip')));
+    await tester.pumpAndSettle();
+    tester.takeException();
+    expect(find.text('How GymOne Works'), findsNothing);
+    // Not shown automatically a second time.
+    expect(await AppGuideScreen.shouldShow(9), isFalse);
 
     expect(sent?['phone_number'], '+250788123456');
     expect(sent?['current_password'], 'temporary1');

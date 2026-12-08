@@ -94,7 +94,12 @@ Future<UserModel?> changeProfilePhoto(BuildContext context, UserModel user) asyn
   if (!context.mounted) return updated;
   showMessage(
     context,
-    updated != null ? 'Profile picture updated. 📸' : 'Picture saved on your phone. It will be sent when you are online. (${ApiService.lastError})',
+    updated != null
+        ? 'Profile picture updated. 📸'
+        : ApiService.lastFailureWasNetwork
+            ? 'Picture saved on your phone. It will be sent to the gym when you are back online.'
+            : 'Picture saved on your phone, but the gym server did not accept it yet: ${ApiService.lastError} '
+                'The app will try again automatically.',
     error: updated == null,
   );
   return updated;

@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/membership_banner.dart';
 import 'activity_screen.dart';
+import 'app_guide_screen.dart';
 import 'challenges_screen.dart';
 import 'momo_payment_screen.dart';
 import 'personal_records_screen.dart';
@@ -92,6 +93,12 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
 
   /// Sends a picture taken offline, and once a day reminds members without one.
   Future<void> _photoChecks() async {
+    // First time on this phone: the walkthrough comes before anything else.
+    if (await AppGuideScreen.shouldShow(_user.id) && mounted) {
+      await AppGuideScreen.markSeen(_user.id);
+      if (!mounted) return;
+      await AppGuideScreen.open(context);
+    }
     final sent = await AvatarService.uploadPending(_user.id);
     if (sent != null && mounted) setState(() => _user = sent);
     if (!mounted || _offline || !await AvatarService.shouldRemind(_user) || !mounted) return;
@@ -142,6 +149,12 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: MemberAvatar(key: const ValueKey('dashboard_avatar'), user: _user, radius: 18, showCameraBadge: true, onTap: _changePhoto),
+          ),
+          IconButton(
+            key: const ValueKey('open_guide'),
+            icon: const Icon(Icons.help_outline),
+            tooltip: 'How GymOne Works',
+            onPressed: () => AppGuideScreen.open(context),
           ),
           IconButton(icon: const Icon(Icons.logout), tooltip: 'Sign Out', onPressed: () => signOut()),
         ],
