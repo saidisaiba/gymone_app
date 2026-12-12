@@ -26,6 +26,15 @@ class UserModel {
   /// First sign-in: the member must update phone, birthdate and password before using the app.
   final bool needsProfileSetup;
 
+  /// Plan details from the server (sessions left, paused…). Null on older servers.
+  final MembershipStatus? membership;
+
+  /// The member's own payment code (e.g. CF0042), shown when paying with MoMo.
+  final String paymentCode;
+
+  /// Birthday without the year ("--05-14" from the server) or with it ("1990-05-14").
+  bool get birthdayHasYear => RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(birthdate);
+
   UserModel({
     required this.id,
     required this.name,
@@ -40,7 +49,10 @@ class UserModel {
     this.expiryDate = 'N/A',
     this.membershipType = '',
     this.needsProfileSetup = false,
-  }) : serverRole = serverRole ?? role;
+    this.membership,
+    String paymentCode = '',
+  })  : serverRole = serverRole ?? role,
+        paymentCode = paymentCode.isNotEmpty ? paymentCode : 'CF${id.toString().padLeft(4, '0')}';
 
   bool get isAdmin => role == 'admin';
   bool get isCoach => role == 'coach';
@@ -63,7 +75,8 @@ class UserModel {
     dynamic pick(String key) => json[key] ?? sub[key];
 
     final expiry = _str(pick('expiry_date'));
-    var active = _truthy(pick('is_active'));
+    // The server's is_active already includes sessions left and pauses.
+    var active = _truthy(json['is_active'] ?? sub['is_active']);
     // A flag left at 1 after the expiry date has passed is not an active membership.
     final parsedExpiry = DateTime.tryParse(expiry);
     if (active && parsedExpiry != null) {
@@ -86,6 +99,8 @@ class UserModel {
       expiryDate: expiry.isEmpty ? 'N/A' : expiry,
       membershipType: _str(pick('membership_type')),
       needsProfileSetup: _truthy(json['needs_profile_setup']),
+      membership: json['membership'] is Map ? MembershipStatus.fromJson(Map<String, dynamic>.from(json['membership'])) : null,
+      paymentCode: _str(json['payment_code']),
     );
   }
 
@@ -102,6 +117,8 @@ class UserModel {
         'expiry_date': expiryDate,
         'membership_type': membershipType,
         'needs_profile_setup': needsProfileSetup,
+        if (membership != null) 'membership': membership!.toJson(),
+        'payment_code': paymentCode,
       };
 
   UserModel copyWith({bool? isActive, String? expiryDate}) => UserModel(
@@ -118,5 +135,66 @@ class UserModel {
         expiryDate: expiryDate ?? this.expiryDate,
         membershipType: membershipType,
         needsProfileSetup: needsProfileSetup,
+        membership: membership,
+        paymentCode: paymentCode,
       );
+}
+
+/// A member's current plan as the server tracks it.
+/// status: none | active | frozen (paused) | expired | used_up (no sessions left) | inactive
+class MembershipStatus {
+  final String status;
+  final String plan;
+  final String summary;
+  final String expiryDate;
+  final int? sessionsTotal;
+  final int? sessionsUsed;
+  final int? sessionsLeft;
+  final bool countsBookings;
+  final bool frozen;
+  final String frozenSince;
+
+  const MembershipStatus({
+    this.status = 'none',
+    this.plan = '',
+    this.summary = '',
+    this.expiryDate = '',
+    this.sessionsTotal,
+    this.sessionsUsed,
+    this.sessionsLeft,
+    this.countsBookings = true,
+    this.frozen = false,
+    this.frozenSince = '',
+  });
+
+  bool get active => status == 'active';
+  bool get isSessionPlan => sessionsTotal != null;
+
+  static int? _int(dynamic v) => v == null ? null : int.tryParse('$v');
+
+  factory MembershipStatus.fromJson(Map<String, dynamic> j) => MembershipStatus(
+        status: '${j['status'] ?? 'none'}',
+        plan: '${j['plan'] ?? ''}',
+        summary: '${j['summary'] ?? ''}',
+        expiryDate: '${j['expiry_date'] ?? ''}',
+        sessionsTotal: _int(j['sessions_total']),
+        sessionsUsed: _int(j['sessions_used']),
+        sessionsLeft: _int(j['sessions_left']),
+        countsBookings: j['counts_bookings'] != false && j['counts_bookings'] != 0,
+        frozen: j['frozen'] == true || j['frozen'] == 1,
+        frozenSince: '${j['frozen_since'] ?? ''}',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'status': status,
+        'plan': plan,
+        'summary': summary,
+        'expiry_date': expiryDate,
+        'sessions_total': sessionsTotal,
+        'sessions_used': sessionsUsed,
+        'sessions_left': sessionsLeft,
+        'counts_bookings': countsBookings,
+        'frozen': frozen,
+        'frozen_since': frozenSince,
+      };
 }

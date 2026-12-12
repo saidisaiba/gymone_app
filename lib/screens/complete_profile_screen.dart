@@ -1,12 +1,11 @@
-import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../app_session.dart';
 import '../models/user_model.dart';
 import '../services/api_service.dart';
 import '../services/avatar_service.dart';
-import '../services/local_db.dart' show dayKey;
 import '../theme.dart';
 import '../widgets/member_avatar.dart';
 
@@ -26,7 +25,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _current = TextEditingController();
   final _new = TextEditingController();
   final _confirm = TextEditingController();
-  DateTime? _birthdate;
+  int? _bDay;
+  int? _bMonth;
+  final _bYear = TextEditingController();
   Uint8List? _photo;
   bool _photoSkipped = false;
   bool _saving = false;
@@ -36,36 +37,41 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _birthdate = DateTime.tryParse(widget.user.birthdate);
+    // "1990-05-14", or "--05-14" when the member gave no year (the server keeps 1904 for that).
+    final m = RegExp(r'^(d{4}|-)-(d{2})-(d{2})').firstMatch(widget.user.birthdate.trim());
+    if (m != null) {
+      _bMonth = int.tryParse(m.group(2)!);
+      _bDay = int.tryParse(m.group(3)!);
+      final y = int.tryParse(m.group(1)!) ?? 0;
+      if (y >= 1920) _bYear.text = '$y';
+    }
   }
 
   @override
   void dispose() {
-    for (final c in [_phone, _current, _new, _confirm]) {
+    for (final c in [_phone, _current, _new, _confirm, _bYear]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _pickBirthdate() async {
-    final now = DateTime.now();
-    final latest = DateTime(now.year - 10, now.month, now.day);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _birthdate ?? DateTime(now.year - 25, 1, 1),
-      firstDate: DateTime(1920),
-      lastDate: latest,
-      initialDatePickerMode: DatePickerMode.year,
-      helpText: 'Select Your Birthdate',
-    );
-    if (picked != null) setState(() => _birthdate = picked);
+  /// "YYYY-MM-DD" with a year, "--MM-DD" without; null if the day does not exist.
+  String? get _birthdateValue {
+    final d = _bDay, m = _bMonth;
+    if (d == null || m == null) return null;
+    final y = int.tryParse(_bYear.text.trim());
+    final check = DateTime(y ?? 2000, m, d); // 2000 is a leap year, so 29 February is fine without a year
+    if (check.month != m) return null;
+    final mm = m.toString().padLeft(2, '0'), dd = d.toString().padLeft(2, '0');
+    return y == null ? '--$mm-$dd' : '$y-$mm-$dd';
   }
 
   Future<void> _save() async {
     setState(() => _error = null);
     if (!_form.currentState!.validate()) return;
-    if (_birthdate == null) {
-      setState(() => _error = 'Select your birthdate.');
+    final birthdate = _birthdateValue;
+    if (birthdate == null) {
+      setState(() => _error = _bDay == null || _bMonth == null ? 'Select the day and month of your birthday.' : 'That day does not exist in that month.');
       return;
     }
     if (_photo == null && !_photoSkipped && !await _askForPhoto()) return;
@@ -73,7 +79,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     setState(() => _saving = true);
     final user = await ApiService.completeProfile(
       phone: _phone.text.trim(),
-      birthdate: dayKey(_birthdate!),
+      birthdate: birthdate,
       currentPassword: _current.text,
       newPassword: _new.text,
     );
@@ -151,8 +157,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         ]),
       );
 
-  InputDecoration _decoration(String label, IconData icon, {Widget? suffix}) =>
-      InputDecoration(labelText: label, prefixIcon: Icon(icon, color: AppColors.brand), suffixIcon: suffix);
+  InputDecoration _decoration(String label, IconData? icon, {Widget? suffix}) => InputDecoration(
+      labelText: label, prefixIcon: icon == null ? null : Icon(icon, color: AppColors.brand), suffixIcon: suffix);
 
   @override
   Widget build(BuildContext context) {
@@ -198,16 +204,53 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                   },
                 ),
                 const SizedBox(height: 14),
-                InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: _pickBirthdate,
-                  child: InputDecorator(
-                    decoration: _decoration('Birthdate', Icons.cake_outlined),
-                    child: Text(
-                      _birthdate == null ? 'Tap to select' : DateFormat('d MMMM yyyy').format(_birthdate!),
-                      style: TextStyle(color: _birthdate == null ? AppColors.textMuted : Colors.white, fontSize: 16),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    flex: 3,
+                    child: DropdownButtonFormField<int>(
+                      key: const ValueKey('birth_day'),
+                      initialValue: _bDay,
+                      isExpanded: true,
+                      decoration: _decoration('Birthday', Icons.cake_outlined),
+                      items: [for (var d = 1; d <= 31; d++) DropdownMenuItem(value: d, child: Text('$d'))],
+                      onChanged: (v) => setState(() => _bDay = v),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 4,
+                    child: DropdownButtonFormField<int>(
+                      key: const ValueKey('birth_month'),
+                      initialValue: _bMonth,
+                      isExpanded: true,
+                      decoration: _decoration('Month', null),
+                      items: [
+                        for (var m = 1; m <= 12; m++) DropdownMenuItem(value: m, child: Text(DateFormat('MMMM').format(DateTime(2000, m)))),
+                      ],
+                      onChanged: (v) => setState(() => _bMonth = v),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 3,
+                    child: TextFormField(
+                      key: const ValueKey('birth_year'),
+                      controller: _bYear,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                      decoration: _decoration('Year', null).copyWith(hintText: 'Optional'),
+                      validator: (v) {
+                        final t = (v ?? '').trim();
+                        if (t.isEmpty) return null;
+                        final y = int.tryParse(t) ?? 0;
+                        return y < 1920 || y > DateTime.now().year - 3 ? 'Check year' : null;
+                      },
+                    ),
+                  ),
+                ]),
+                const Padding(
+                  padding: EdgeInsets.only(top: 6, left: 4),
+                  child: Text('Day and month are enough. The year is optional.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                 ),
                 const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Divider(color: AppColors.border)),
                 TextFormField(

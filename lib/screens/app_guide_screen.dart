@@ -37,13 +37,13 @@ class AppGuideScreen extends StatefulWidget {
     _GuidePage(
       Icons.event_available,
       'Book Your Classes',
-      'Tap "Book A Class" or "Schedule" to see the week\'s classes and reserve your spot. '
-          'Your next booked class appears on the home screen. Book at least one class each week to keep your 🔥 streak.',
+      'Tap "Book A Class" or "Schedule", then tap Today, Tomorrow or any day to see its classes and tap Book. '
+          'You can cancel until the class starts. Your next booked class appears on the home screen. Book at least one class each week to keep your 🔥 streak.',
     ),
     _GuidePage(
       Icons.local_fire_department,
       "Today's WOD",
-      'Coaches post the Workout Of the Day, usually the night before. Tap "View WOD" to read it, '
+      'Coaches post the Workout Of the Day up to a week ahead. Tap "View WOD" and pick a day to read it, '
           'and "Timer" for a clock (For Time, AMRAP, EMOM, Tabata) during the workout.',
     ),
     _GuidePage(
@@ -68,8 +68,9 @@ class AppGuideScreen extends StatefulWidget {
     _GuidePage(
       Icons.payments_outlined,
       'Pay With MTN MoMo',
-      'To pay or renew your membership, tap "MoMo Pay" on the membership banner. The app opens MoMo Pay with the gym\'s merchant code. '
-          'After paying, copy the transaction ID from the MoMo SMS and paste it in the app. The gym confirms it and your membership is extended.',
+      'To pay or renew, tap "MoMo Pay" on the membership banner. Dial *182*8*1#, enter the merchant code 082381, the amount and your PIN. '
+          'Then choose your membership in the app and tap Submit. Your own payment code, shown on that screen, tells the gym the payment is yours. '
+          'The transaction ID from the SMS is optional. The gym confirms it and starts your membership.',
     ),
     _GuidePage(
       Icons.account_circle_outlined,

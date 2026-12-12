@@ -23,9 +23,11 @@ class WodScreen extends StatefulWidget {
 }
 
 class _WodScreenState extends State<WodScreen> {
-  Map<String, dynamic>? _today;
-  Map<String, dynamic>? _tomorrow;
-  late bool _showTomorrow = widget.showTomorrow;
+  /// Coaches can program a week ahead: today + the next 6 days.
+  static const _daysShown = 7;
+
+  Map<String, Map<String, dynamic>> _week = {};
+  late String _selected = dayKey(DateTime.now().add(Duration(days: widget.showTomorrow ? 1 : 0)));
   bool _loading = true;
 
   @override
@@ -35,14 +37,25 @@ class _WodScreenState extends State<WodScreen> {
   }
 
   Future<void> _load() async {
-    final w = await ApiService.getTodayWods();
+    final week = await ApiService.getWeekWods();
     if (!mounted) return;
     setState(() {
-      _today = w.today;
-      _tomorrow = w.tomorrow;
+      _week = week;
       _loading = false;
     });
   }
+
+  List<DateTime> get _days {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return [for (var i = 0; i < _daysShown; i++) today.add(Duration(days: i))];
+  }
+
+  String _dayLabel(DateTime d, int index) => switch (index) {
+        0 => 'Today',
+        1 => 'Tomorrow',
+        _ => DateFormat('EEE d').format(d),
+      };
 
   bool get _isStaff => widget.user.isCoach || widget.user.isAdmin;
 
@@ -50,7 +63,9 @@ class _WodScreenState extends State<WodScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final wod = _showTomorrow ? _tomorrow : _today;
+    final wod = _week[_selected];
+    final isToday = _selected == dayKey(DateTime.now());
+    final selectedDate = DateTime.tryParse(_selected) ?? DateTime.now();
     final canLog = wod != null && '${wod['wod_date'] ?? ''}'.compareTo(dayKey(DateTime.now())) <= 0;
     return Scaffold(
       appBar: AppBar(
@@ -66,21 +81,31 @@ class _WodScreenState extends State<WodScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Today'), icon: Icon(Icons.today)),
-                ButtonSegment(value: true, label: Text('Tomorrow'), icon: Icon(Icons.event)),
-              ],
-              selected: {_showTomorrow},
-              onSelectionChanged: (v) => setState(() => _showTomorrow = v.first),
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final (i, d) in _days.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        key: ValueKey('wod_day_${dayKey(d)}'),
+                        label: Text(_week.containsKey(dayKey(d)) ? '${_dayLabel(d, i)} •' : _dayLabel(d, i)),
+                        selected: _selected == dayKey(d),
+                        onSelected: (_) => setState(() => _selected = dayKey(d)),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             if (_loading)
               const Loading()
             else if (wod == null)
-              InfoCard(_showTomorrow
-                  ? "Tomorrow's WOD hasn't been posted yet. Coaches post it the night before — check back this evening."
-                  : "Today's WOD hasn't been posted yet. Check back later or ask your coach.")
+              InfoCard(isToday
+                  ? "Today's WOD hasn't been posted yet. Check back later or ask your coach."
+                  : "The WOD for ${DateFormat('EEEE d MMMM').format(selectedDate)} hasn't been posted yet. Check back later.")
             else
               WodDetailsCard(wod: wod),
             const SizedBox(height: 16),
@@ -104,7 +129,9 @@ class _WodScreenState extends State<WodScreen> {
                     ? null
                     : canLog
                         ? () => _push(ResultsScreen(wod: wod, openLogDialog: true))
-                        : () => showMessage(context, "This is tomorrow's WOD. You can log your result tomorrow.", error: true),
+                        : () => showMessage(
+                            context, 'This WOD is for ${DateFormat('EEEE d MMMM').format(selectedDate)}. You can log your result on that day.',
+                            error: true),
                 child: Text(wod != null && !canLog ? 'Log Result (On The Day)' : 'Log Result', style: const TextStyle(fontSize: 16, letterSpacing: 0.5)),
               ),
             ),

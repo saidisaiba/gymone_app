@@ -8,12 +8,13 @@ import '../services/api_service.dart';
 import '../theme.dart';
 
 /// Renewing a membership with MTN MoMo Pay, in two steps:
-/// 1. Pay: the app opens the phone dialer with the MoMo Pay code of the gym
-///    (*182*8*1*<merchant code>#). The member follows the MoMo menu (amount, PIN).
+/// 1. Pay: the app opens the phone dialer with the MoMo Pay menu (*182*8*1#). The member
+///    enters the gym's merchant code (082381), the amount and their PIN.
 ///    iPhones don't let apps dial codes containing * or #, so there the code is copied
 ///    and the member pastes it in the Phone app.
-/// 2. Confirm: the member enters the transaction ID from the MoMo SMS (a Paste button
-///    picks it out of the copied SMS). The gym team confirms and activates the membership.
+/// 2. Confirm: the member picks the plan and taps Submit. Their own payment code (CF0042…)
+///    identifies the payment; the transaction ID from the SMS is optional but helps.
+///    The gym team confirms and starts the plan.
 /// Returns true when a payment was submitted.
 class MomoPaymentScreen extends StatefulWidget {
   final UserModel user;
@@ -32,6 +33,11 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
   bool _dialled = false;
   bool _sending = false;
   String? _error;
+  int? _planId;
+
+  String get _paymentCode => _info.paymentCode.isNotEmpty ? _info.paymentCode : widget.user.paymentCode;
+
+  MembershipPlan? get _plan => _info.plans.where((p) => p.id == _planId).firstOrNull;
 
   bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
@@ -40,7 +46,14 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ApiService.getPaymentInfo().then((info) {
-      if (mounted) setState(() => (_info = info, _loading = false));
+      if (!mounted) return;
+      setState(() {
+        _info = info;
+        _loading = false;
+        // Pre-select the member's current plan when it is on sale.
+        final current = widget.user.membership?.plan ?? widget.user.membershipType;
+        _planId = (info.plans.where((p) => p.name == current).firstOrNull ?? info.plans.firstOrNull)?.id;
+      });
     });
   }
 
@@ -117,12 +130,17 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
       setState(() => _error = 'Enter the MoMo phone number you paid with.');
       return;
     }
-    if (!RegExp(r'^[A-Za-z0-9]{6,30}$').hasMatch(ref)) {
-      setState(() => _error = 'Enter the transaction ID from the MoMo SMS (letters and numbers only).');
+    // Optional, but when given it must look like a MoMo transaction ID.
+    if (ref.isNotEmpty && !RegExp(r'^[A-Za-z0-9]{6,30}$').hasMatch(ref)) {
+      setState(() => _error = "The transaction ID should be 6 to 30 letters or numbers. Leave it empty if you don't have it.");
+      return;
+    }
+    if (_info.plans.isNotEmpty && _plan == null) {
+      setState(() => _error = 'Choose the membership you paid for.');
       return;
     }
     setState(() => (_sending = true, _error = null));
-    final result = await ApiService.pay(userId: widget.user.id.toString(), phone: phone, reference: ref);
+    final result = await ApiService.pay(userId: widget.user.id.toString(), phone: phone, reference: ref, planId: _plan?.id);
     if (!mounted) return;
     if (result == null) {
       setState(() => (_sending = false, _error = ApiService.lastError));
@@ -170,7 +188,7 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
-    final hasCode = _info.merchantCode.isNotEmpty;
+    final merchantCode = _info.merchantCode.isNotEmpty ? _info.merchantCode : MomoInfo.defaultMerchantCode;
     const muted = TextStyle(color: Colors.white70, fontSize: 13, height: 1.45);
     return Scaffold(
       appBar: AppBar(title: const Text('MoMo Pay')),
@@ -179,16 +197,28 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
           : SafeArea(
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 _step(1, 'Pay With MTN MoMo', [
+                  Container(
+                    key: const ValueKey('momo_payment_code'),
+                    padding: const EdgeInsets.fromLTRB(12, 6, 4, 10),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(color: AppColors.brand.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      _infoRow('Your Payment Code', _paymentCode, copy: true),
+                      const Text('This code is yours: it tells the gym team the payment is from you.',
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                    ]),
+                  ),
+                  _infoRow('Dial', _info.ussd, copy: true),
+                  _infoRow('Merchant Code', merchantCode, copy: true),
                   _infoRow('Pay To', _info.merchantName),
-                  if (hasCode) _infoRow('Merchant Code', _info.merchantCode, copy: true),
-                  if (_info.price.isNotEmpty) _infoRow('Amount', _info.price),
+                  if (_plan != null && _plan!.priceLabel.isNotEmpty)
+                    _infoRow('Amount', _plan!.priceLabel)
+                  else if (_info.price.isNotEmpty && _info.plans.isEmpty)
+                    _infoRow('Amount', _info.price),
                   const SizedBox(height: 6),
                   Text(
-                    hasCode
-                        ? 'Tap the button to open the MoMo Pay menu (${_info.ussd}). Enter the amount, check the name is '
-                            '${_info.merchantName}, then confirm with your MoMo PIN.'
-                        : 'Tap the button to open the MoMo Pay menu (${_info.ussd}). Enter the gym\'s merchant code '
-                            '(ask the front desk), the amount, then confirm with your MoMo PIN.',
+                    'Tap the button to open the MoMo Pay menu (${_info.ussd}). Enter the merchant code $merchantCode, '
+                    'the amount, check the name is ${_info.merchantName}, then confirm with your MoMo PIN.',
                     style: muted,
                   ),
                   const SizedBox(height: 14),
@@ -203,13 +233,35 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
                   ),
                 ]),
                 const SizedBox(height: 14),
-                _step(2, 'Enter The Payment Reference', active: _dialled, [
+                _step(2, 'Tell The Gym You Paid', active: _dialled, [
                   const Text(
-                    'After paying you receive an SMS from MTN MoMo with the transaction ID. '
-                    'Copy the SMS (or just the ID) and tap Paste, or type the ID.',
+                    'Choose the membership you paid for and tap Submit. If you have the MoMo SMS, you can also '
+                    'add its transaction ID (copy the SMS and tap Paste). It is optional.',
                     style: muted,
                   ),
                   const SizedBox(height: 14),
+                  if (_info.plans.isNotEmpty) ...[
+                    DropdownButtonFormField<int>(
+                      key: const ValueKey('momo_plan'),
+                      initialValue: _planId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Membership', prefixIcon: Icon(Icons.card_membership, color: AppColors.brand)),
+                      items: [
+                        for (final p in _info.plans)
+                          DropdownMenuItem(
+                            value: p.id,
+                            child: Text(p.priceLabel.isEmpty ? p.name : '${p.name} · ${p.priceLabel}', overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _planId = v),
+                    ),
+                    if (_plan != null && _plan!.summary.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 4),
+                        child: Text(_plan!.summary, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                      ),
+                    const SizedBox(height: 12),
+                  ],
                   TextField(
                     controller: _phone,
                     keyboardType: TextInputType.phone,
@@ -224,7 +276,7 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
                     textCapitalization: TextCapitalization.characters,
                     inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')), LengthLimitingTextInputFormatter(30)],
                     decoration: InputDecoration(
-                      labelText: 'Transaction ID (From The SMS)',
+                      labelText: 'Transaction ID (Optional)',
                       prefixIcon: const Icon(Icons.receipt_long, color: AppColors.brand),
                       suffixIcon: TextButton.icon(onPressed: _paste, icon: const Icon(Icons.content_paste, size: 18), label: const Text('Paste')),
                     ),

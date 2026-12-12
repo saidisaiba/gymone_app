@@ -260,11 +260,12 @@ class ApiService {
 
   /// Member: submits a MoMo payment for the gym to confirm (status stays pending).
   /// Admin: pass the member's [userId] to record a verified payment immediately.
-  static Future<Map<String, dynamic>?> pay({required String userId, required String phone, String? reference}) {
+  static Future<Map<String, dynamic>?> pay({required String userId, required String phone, String? reference, int? planId}) {
     return _call('POST', ['pay'], body: {
       'user_id': userId, // ignored by the server unless the caller is an admin
       'phone': phone,
       if (reference != null && reference.isNotEmpty) 'reference': reference,
+      if (planId != null && planId > 0) 'plan_id': planId,
     });
   }
 
@@ -350,6 +351,20 @@ class ApiService {
     // An older cache may hold tomorrow's WOD that is now today's.
     if (wod == null && tomorrow != null && '${tomorrow['wod_date']}' == today) return (today: tomorrow, tomorrow: null);
     return (today: wod, tomorrow: tomorrow);
+  }
+
+  /// The WODs posted for today and the coming week, by date (YYYY-MM-DD).
+  /// Older servers only send today and tomorrow.
+  static Future<Map<String, Map<String, dynamic>>> getWeekWods() async {
+    final data = await _object('get_today_wod', cacheKey: 'wod_today');
+    final today = dayKey(DateTime.now());
+    final out = <String, Map<String, dynamic>>{};
+    for (final v in [...(data?['week'] is List ? data!['week'] as List : const []), data?['wod'], data?['tomorrow']]) {
+      final m = _asMap(v);
+      final date = '${m?['wod_date'] ?? ''}';
+      if (m != null && date.compareTo(today) >= 0) out[date] = m;
+    }
+    return out;
   }
 
   /// Coaches: the programmed WODs (last 14 days and ahead).
@@ -484,26 +499,61 @@ class ApiService {
 }
 
 /// MTN MoMo Pay details for paying the gym.
+/// A membership plan the member can pay for (Premium, Punch Card, PT…).
+class MembershipPlan {
+  final int id;
+  final String name;
+  final String summary;
+  final String priceLabel;
+
+  const MembershipPlan({required this.id, required this.name, this.summary = '', this.priceLabel = ''});
+
+  factory MembershipPlan.fromJson(Map<String, dynamic> j) => MembershipPlan(
+        id: int.tryParse('${j['id']}') ?? 0,
+        name: '${j['name'] ?? ''}',
+        summary: '${j['summary'] ?? ''}',
+        priceLabel: '${j['price_label'] ?? ''}',
+      );
+}
+
 class MomoInfo {
+  /// MTN Rwanda MoMo Pay menu; the member then enters the gym's merchant code.
   static const defaultUssd = '*182*8*1#';
+  static const defaultMerchantCode = '082381';
 
   final String merchantCode;
   final String merchantName;
   final String ussd;
   final String price;
 
-  const MomoInfo({this.merchantCode = '', this.merchantName = 'CrossFit 1000 Hills', this.ussd = defaultUssd, this.price = ''});
+  /// The member's own payment code (e.g. CF0042): identifies their payment for the gym.
+  final String paymentCode;
+  final List<MembershipPlan> plans;
+
+  const MomoInfo({
+    this.merchantCode = defaultMerchantCode,
+    this.merchantName = 'CrossFit 1000 Hills',
+    this.ussd = defaultUssd,
+    this.price = '',
+    this.paymentCode = '',
+    this.plans = const [],
+  });
 
   factory MomoInfo.fromJson(Map<String, dynamic> j) {
-    final code = '${j['merchant_code'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '');
+    final code = '${j['merchant_code'] ?? defaultMerchantCode}'.replaceAll(RegExp(r'[^0-9]'), '');
     final ussd = '${j['ussd'] ?? ''}'.trim();
     final name = '${j['merchant_name'] ?? ''}'.trim();
     return MomoInfo(
       merchantCode: code,
       merchantName: name.isEmpty ? 'CrossFit 1000 Hills' : name,
       // Only digits, * and # may be dialled.
-      ussd: RegExp(r'^[0-9*#]{3,40}$').hasMatch(ussd) ? ussd : (code.isEmpty ? defaultUssd : '*182*8*1*$code#'),
+      ussd: RegExp(r'^[0-9*#]{3,40}$').hasMatch(ussd) ? ussd : defaultUssd,
       price: '${j['price'] ?? ''}'.trim(),
+      paymentCode: '${j['payment_code'] ?? ''}'.trim(),
+      plans: [
+        for (final p in (j['plans'] is List ? j['plans'] as List : const []))
+          if (p is Map) MembershipPlan.fromJson(Map<String, dynamic>.from(p)),
+      ].where((p) => p.id > 0).toList(),
     );
   }
 

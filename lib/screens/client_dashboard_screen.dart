@@ -169,7 +169,12 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_offline) const OfflineBanner(),
-                MembershipBanner(isActive: _user.isActive, expiryDate: _user.expiryDate, plan: _user.membershipType, onRenew: _renewMembership),
+                MembershipBanner(
+                    isActive: _user.isActive,
+                    expiryDate: _user.membership?.expiryDate.isNotEmpty ?? false ? _user.membership!.expiryDate : _user.expiryDate,
+                    plan: _user.membership?.plan.isNotEmpty ?? false ? _user.membership!.plan : _user.membershipType,
+                    status: _user.membership,
+                    onRenew: _renewMembership),
                 const SizedBox(height: 10),
                 _stepsBox(),
                 const SizedBox(height: 10),

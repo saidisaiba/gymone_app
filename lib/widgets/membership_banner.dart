@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../models/user_model.dart';
 import '../theme.dart';
 
 class MembershipBanner extends StatelessWidget {
@@ -9,11 +10,15 @@ class MembershipBanner extends StatelessWidget {
   final String plan;
   final VoidCallback onRenew;
 
-  const MembershipBanner({super.key, required this.isActive, required this.expiryDate, required this.onRenew, this.plan = ''});
+  /// Full status from the server (paused, sessions left…), when available.
+  final MembershipStatus? status;
+
+  const MembershipBanner(
+      {super.key, required this.isActive, required this.expiryDate, required this.onRenew, this.plan = '', this.status});
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? AppColors.brand : AppColors.danger;
+    final color = status?.frozen ?? false ? Colors.amber : (isActive ? AppColors.brand : AppColors.danger);
     final expiry = DateTime.tryParse(expiryDate);
     String subtitle;
     if (expiry == null) {
@@ -24,7 +29,16 @@ class MembershipBanner extends StatelessWidget {
       final date = DateFormat('d MMM yyyy').format(expiry);
       subtitle = days >= 0 ? 'Expires $date ($days day${days == 1 ? '' : 's'} left)' : 'Expired on $date';
     }
-    final expiringSoon = isActive && expiry != null && expiry.difference(DateTime.now()).inDays < 7;
+    final frozen = status?.frozen ?? false;
+    final left = status?.sessionsLeft;
+    if (frozen) {
+      subtitle = 'Paused. Ask the front desk to restart it.';
+    } else if (status?.isSessionPlan ?? false) {
+      subtitle = '${left ?? 0} of ${status!.sessionsTotal} sessions left · $subtitle';
+    }
+    final expiringSoon = !frozen &&
+        isActive &&
+        ((expiry != null && expiry.difference(DateTime.now()).inDays < 7) || (left != null && left <= 2));
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -45,7 +59,13 @@ class MembershipBanner extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  isActive ? (plan.isNotEmpty ? plan : 'Membership active') : 'Membership inactive',
+                  frozen
+                      ? '${plan.isNotEmpty ? plan : 'Membership'} (paused)'
+                      : isActive
+                          ? (plan.isNotEmpty ? plan : 'Membership active')
+                          : status?.status == 'used_up'
+                              ? 'All sessions used'
+                              : 'Membership inactive',
                   style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -55,7 +75,7 @@ class MembershipBanner extends StatelessWidget {
             Text(subtitle, style: TextStyle(color: expiringSoon ? Colors.amber : Colors.white70, fontSize: 13)),
           ]),
         ),
-        if (!isActive || expiringSoon)
+        if ((!isActive && !frozen) || expiringSoon)
           ElevatedButton.icon(
             onPressed: onRenew,
             icon: const Icon(Icons.phone_android, size: 18),

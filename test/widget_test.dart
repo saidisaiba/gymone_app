@@ -9,6 +9,7 @@ import 'package:gymone_app/screens/app_guide_screen.dart';
 import 'package:gymone_app/screens/client_dashboard_screen.dart';
 import 'package:gymone_app/screens/login_screen.dart';
 import 'package:gymone_app/screens/momo_payment_screen.dart';
+import 'package:gymone_app/screens/schedule_screen.dart';
 import 'package:gymone_app/widgets/score_dialog.dart';
 import 'package:gymone_app/screens/wod_screen.dart';
 import 'package:gymone_app/screens/wod_timer_screen.dart';
@@ -262,10 +263,12 @@ void main() {
     expect(MomoInfo.extractReference('hello'), '');
     expect(MomoInfo.fromJson({'merchant_code': '123456', 'ussd': '*182*8*1*123456#'}).ussd, '*182*8*1*123456#');
     expect(MomoInfo.fromJson({}).ussd, '*182*8*1#');
-    expect(MomoInfo.fromJson({'merchant_code': '777', 'ussd': 'javascript:x'}).ussd, '*182*8*1*777#');
+    expect(MomoInfo.fromJson({'merchant_code': '777', 'ussd': 'javascript:x'}).ussd, '*182*8*1#');
+    expect(MomoInfo.fromJson({}).merchantCode, '082381');
+    expect(const MomoInfo().ussd, '*182*8*1#');
   });
 
-  testWidgets('MoMo Pay: member pays then submits the SMS reference', (tester) async {
+  testWidgets('MoMo Pay: payment code, plan choice, optional transaction ID', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -274,7 +277,17 @@ void main() {
       final action = req.url.queryParameters['action'];
       if (action == 'payment_info') {
         return http.Response(
-            jsonEncode({'status': 'success', 'merchant_code': '123456', 'merchant_name': 'CrossFit 1000 Hills', 'ussd': '*182*8*1*123456#', 'price': '30,000 RWF'}),
+            jsonEncode({
+              'status': 'success',
+              'merchant_code': '082381',
+              'merchant_name': 'CrossFit 1000 Hills',
+              'ussd': '*182*8*1#',
+              'payment_code': 'CF0005',
+              'plans': [
+                {'id': 1, 'name': 'Premium Plan', 'summary': 'Unlimited for 1 month', 'price_label': '30,000 RWF'},
+                {'id': 2, 'name': 'Punch Card', 'summary': '8 sessions within 2 months', 'price_label': '20,000 RWF'},
+              ],
+            }),
             200);
       }
       if (action == 'pay') {
@@ -286,23 +299,90 @@ void main() {
     final user = UserModel.fromJson({'id': 5, 'name': 'Test Member', 'role': 'user', 'phone_number': '+250788123456'});
     await tester.pumpWidget(CrossFitApp(home: MomoPaymentScreen(user: user)));
     await tester.pumpAndSettle();
-    expect(find.text('123456'), findsOneWidget);
-    expect(find.text('30,000 RWF'), findsOneWidget);
-    expect(find.textContaining('*182*8*1*123456#'), findsOneWidget);
+    expect(find.text('CF0005'), findsOneWidget);
+    expect(find.text('082381'), findsOneWidget);
+    expect(find.text('*182*8*1#'), findsOneWidget);
+    expect(find.text('30,000 RWF'), findsOneWidget); // amount of the pre-selected plan
 
-    // A reference is required.
+    // A too-short transaction ID is refused…
+    await tester.enterText(find.byKey(const ValueKey('momo_reference')), '123');
     await tester.ensureVisible(find.text('Submit Payment'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Submit Payment'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('transaction ID'), findsWidgets);
+    expect(find.textContaining('6 to 30'), findsOneWidget);
     expect(sent, isNull);
 
-    await tester.enterText(find.byKey(const ValueKey('momo_reference')), '23456789012');
+    // …but it is optional: choose the plan and submit without it.
+    await tester.enterText(find.byKey(const ValueKey('momo_reference')), '');
+    await tester.ensureVisible(find.byKey(const ValueKey('momo_plan')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('momo_plan')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Punch Card · 20,000 RWF').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Submit Payment'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Submit Payment'));
     await tester.pumpAndSettle();
     expect(sent?['phone'], '+250788123456');
-    expect(sent?['reference'], '23456789012');
+    expect(sent?.containsKey('reference'), isFalse);
+    expect(sent?['plan_id'], 2);
+  });
+
+  testWidgets('schedule: days open as drop-downs, Closed is not bookable, cancel sends the booking id', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final tomorrow = dayKey(DateTime.now().add(const Duration(days: 1)));
+    Map? cancelled;
+    ApiService.client = MockClient((req) async {
+      final action = req.url.queryParameters['action'];
+      if (action == 'get_classes') {
+        return http.Response(
+            jsonEncode({
+              'status': 'success',
+              'classes': [
+                {'id': 7, 'title': 'Closed', 'class_time': '$tomorrow 06:00:00', 'capacity': 0, 'booked_count': 0, 'is_closed': true},
+                {'id': 8, 'title': 'CrossFit', 'class_time': '$tomorrow 18:00:00', 'capacity': 20, 'booked_count': 5, 'coach_name': 'Coach'},
+              ],
+            }),
+            200);
+      }
+      if (action == 'get_user_bookings') {
+        // The server sends the class id as "id" and the booking's own id as "booking_id".
+        return http.Response(
+            jsonEncode({
+              'status': 'success',
+              'bookings': [
+                {'booking_id': 42, 'id': 8, 'class_id': 8, 'title': 'CrossFit', 'class_time': '$tomorrow 18:00:00'},
+              ],
+            }),
+            200);
+      }
+      if (action == 'cancel_booking') {
+        cancelled = jsonDecode(req.body) as Map;
+        return http.Response(jsonEncode({'status': 'success'}), 200);
+      }
+      return http.Response(jsonEncode({'status': 'success'}), 200);
+    });
+    final user = UserModel.fromJson({'id': 5, 'name': 'Test Member', 'role': 'user'});
+    await tester.pumpWidget(CrossFitApp(home: ScheduleScreen(user: user)));
+    await tester.pumpAndSettle();
+
+    // Today is open (no classes); Tomorrow opens on tap.
+    expect(find.text('No classes scheduled on this day.'), findsOneWidget);
+    expect(find.text('Cancel'), findsNothing);
+    await tester.tap(find.textContaining('Tomorrow ·'));
+    await tester.pumpAndSettle();
+    expect(find.text('Closed'), findsOneWidget); // the slot's status label; no Book button for it
+    expect(find.text('Book'), findsNothing);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel booking'));
+    await tester.pumpAndSettle();
+    expect(cancelled?['booking_id'], 42);
   });
 
   test("today's and tomorrow's WOD come from the coach's post", () async {
@@ -447,20 +527,25 @@ void main() {
 
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), '+250788123456');
-    await tester.enterText(fields.at(1), 'temporary1');
-    await tester.enterText(fields.at(2), 'myNewPass9');
+    // fields.at(1) is the optional birth year: left empty.
+    await tester.enterText(fields.at(2), 'temporary1');
     await tester.enterText(fields.at(3), 'myNewPass9');
-    // Birthdate is required.
+    await tester.enterText(fields.at(4), 'myNewPass9');
+    // The birthday (day and month) is required.
     await tester.ensureVisible(find.text('SAVE AND CONTINUE'));
     await tester.tap(find.text('SAVE AND CONTINUE'));
     await tester.pumpAndSettle();
-    expect(find.text('Select your birthdate.'), findsOneWidget);
+    expect(find.text('Select the day and month of your birthday.'), findsOneWidget);
     expect(sent, isNull);
 
-    await tester.ensureVisible(find.text('Tap to select'));
-    await tester.tap(find.text('Tap to select'));
+    await tester.ensureVisible(find.byKey(const ValueKey('birth_day')));
+    await tester.tap(find.byKey(const ValueKey('birth_day')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('14').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('birth_month')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('May').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('SAVE AND CONTINUE'));
     await tester.tap(find.text('SAVE AND CONTINUE'));
@@ -506,6 +591,7 @@ void main() {
     expect(sent?['phone_number'], '+250788123456');
     expect(sent?['current_password'], 'temporary1');
     expect(sent?['new_password'], 'myNewPass9');
+    expect(sent?['birthdate'], '--05-14'); // no year given
     expect(await StorageService.getToken(), 'new.tok');
     expect(find.text('Complete Your Profile'), findsNothing);
     expect(find.byType(ClientDashboardScreen), findsOneWidget);
