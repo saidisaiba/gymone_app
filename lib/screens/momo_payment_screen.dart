@@ -12,7 +12,7 @@ import '../theme.dart';
 ///    enters the gym's merchant code (082381), the amount and their PIN.
 ///    iPhones don't let apps dial codes containing * or #, so there the code is copied
 ///    and the member pastes it in the Phone app.
-/// 2. Confirm: the member picks the plan and taps Submit. Their own payment code (CF0042…)
+/// 2. Confirm: the member picks the plan and taps Submit. Their CF1KHills number (CF1K-1002…)
 ///    identifies the payment; the transaction ID from the SMS is optional but helps.
 ///    The gym team confirms and starts the plan.
 /// Returns true when a payment was submitted.
@@ -83,17 +83,27 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Dial This Code', style: TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold)),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SelectableText(code, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1)),
-            const SizedBox(height: 12),
-            const Text(
-              'iPhone does not allow apps to dial MoMo codes, so the code has been copied for you.\n\n'
-              'Open the Phone app → Keypad, paste (or type) the code and press Call. '
-              'Then come back here to enter the reference from the SMS.',
-              style: TextStyle(color: Colors.white70, height: 1.4),
-            ),
-          ]),
+          title: const Text(
+            'Dial This Code',
+            style: TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(
+                code,
+                style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'iPhone does not allow apps to dial MoMo codes, so the code has been copied for you.\n\n'
+                'Open the Phone app → Keypad, paste (or type) the code and press Call. '
+                'Then come back here to enter the reference from the SMS.',
+                style: TextStyle(color: Colors.white70, height: 1.4),
+              ),
+            ],
+          ),
           actions: [ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ),
       );
@@ -151,40 +161,63 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
   }
 
   Widget _step(int n, String title, List<Widget> children, {bool active = true}) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: cardDecoration(borderOpacity: active ? 0.6 : 0.15),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
+    padding: const EdgeInsets.all(16),
+    decoration: cardDecoration(borderOpacity: active ? 0.6 : 0.15),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
             CircleAvatar(
               radius: 14,
               backgroundColor: active ? AppColors.brandStrong : AppColors.surfaceHigh,
-              child: Text('$n', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+              child: Text(
+                '$n',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+              ),
             ),
             const SizedBox(width: 10),
-            Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))),
-          ]),
-          const SizedBox(height: 12),
-          ...children,
-        ]),
-      );
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ...children,
+      ],
+    ),
+  );
 
   Widget _infoRow(String label, String value, {bool copy = false}) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Row(children: [
-          SizedBox(width: 120, child: Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 13))),
-          Expanded(child: Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-          if (copy)
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.copy, size: 18, color: AppColors.brand),
-              tooltip: 'Copy',
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: value));
-                showMessage(context, 'Copied.');
-              },
-            ),
-        ]),
-      );
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 120,
+          child: Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+        if (copy)
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.copy, size: 18, color: AppColors.brand),
+            tooltip: 'Copy',
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: value));
+              showMessage(context, 'Copied.');
+            },
+          ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -195,112 +228,136 @@ class _MomoPaymentScreenState extends State<MomoPaymentScreen> with WidgetsBindi
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppColors.brand))
           : SafeArea(
-              child: ListView(padding: const EdgeInsets.all(16), children: [
-                _step(1, 'Pay With MTN MoMo', [
-                  Container(
-                    key: const ValueKey('momo_payment_code'),
-                    padding: const EdgeInsets.fromLTRB(12, 6, 4, 10),
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(color: AppColors.brand.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      _infoRow('Your Payment Code', _paymentCode, copy: true),
-                      const Text('This code is yours: it tells the gym team the payment is from you.',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                    ]),
-                  ),
-                  _infoRow('Dial', _info.ussd, copy: true),
-                  _infoRow('Merchant Code', merchantCode, copy: true),
-                  _infoRow('Pay To', _info.merchantName),
-                  if (_plan != null && _plan!.priceLabel.isNotEmpty)
-                    _infoRow('Amount', _plan!.priceLabel)
-                  else if (_info.price.isNotEmpty && _info.plans.isEmpty)
-                    _infoRow('Amount', _info.price),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Tap the button to open the MoMo Pay menu (${_info.ussd}). Enter the merchant code $merchantCode, '
-                    'the amount, check the name is ${_info.merchantName}, then confirm with your MoMo PIN.',
-                    style: muted,
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      key: const ValueKey('momo_dial'),
-                      onPressed: _pay,
-                      icon: const Icon(Icons.dialpad),
-                      label: Text(_dialled ? 'Open MoMo Pay Again' : 'Pay With MoMo'),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 14),
-                _step(2, 'Tell The Gym You Paid', active: _dialled, [
-                  const Text(
-                    'Choose the membership you paid for and tap Submit. If you have the MoMo SMS, you can also '
-                    'add its transaction ID (copy the SMS and tap Paste). It is optional.',
-                    style: muted,
-                  ),
-                  const SizedBox(height: 14),
-                  if (_info.plans.isNotEmpty) ...[
-                    DropdownButtonFormField<int>(
-                      key: const ValueKey('momo_plan'),
-                      initialValue: _planId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Membership', prefixIcon: Icon(Icons.card_membership, color: AppColors.brand)),
-                      items: [
-                        for (final p in _info.plans)
-                          DropdownMenuItem(
-                            value: p.id,
-                            child: Text(p.priceLabel.isEmpty ? p.name : '${p.name} · ${p.priceLabel}', overflow: TextOverflow.ellipsis),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _planId = v),
-                    ),
-                    if (_plan != null && _plan!.summary.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6, left: 4),
-                        child: Text(_plan!.summary, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  _step(1, 'Pay With MTN MoMo', [
+                    if (_paymentCode.isNotEmpty)
+                      Container(
+                        key: const ValueKey('momo_payment_code'),
+                        padding: const EdgeInsets.fromLTRB(12, 6, 4, 10),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(color: AppColors.brand.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _infoRow('Your CF1KHills Number', _paymentCode, copy: true),
+                            const Text(
+                              'Your payment code: it tells the gym team the payment is from you.',
+                              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                            ),
+                          ],
+                        ),
                       ),
-                    const SizedBox(height: 12),
-                  ],
-                  TextField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'MoMo Phone Number', hintText: '+2507…', prefixIcon: Icon(Icons.phone, color: AppColors.brand)),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('momo_reference'),
-                    controller: _reference,
-                    focusNode: _referenceFocus,
-                    autofillHints: const [AutofillHints.oneTimeCode],
-                    textCapitalization: TextCapitalization.characters,
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')), LengthLimitingTextInputFormatter(30)],
-                    decoration: InputDecoration(
-                      labelText: 'Transaction ID (Optional)',
-                      prefixIcon: const Icon(Icons.receipt_long, color: AppColors.brand),
-                      suffixIcon: TextButton.icon(onPressed: _paste, icon: const Icon(Icons.content_paste, size: 18), label: const Text('Paste')),
+                    _infoRow('Dial', _info.ussd, copy: true),
+                    _infoRow('Merchant Code', merchantCode, copy: true),
+                    _infoRow('Pay To', _info.merchantName),
+                    if (_plan != null && _plan!.priceLabel.isNotEmpty)
+                      _infoRow('Amount', _plan!.priceLabel)
+                    else if (_info.price.isNotEmpty && _info.plans.isEmpty)
+                      _infoRow('Amount', _info.price),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Tap the button to open the MoMo Pay menu (${_info.ussd}). Enter the merchant code $merchantCode, '
+                      'the amount, check the name is ${_info.merchantName}, then confirm with your MoMo PIN.',
+                      style: muted,
                     ),
-                    onSubmitted: (_) => _submit(),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 10),
-                    Text(_error!, style: const TextStyle(color: AppColors.danger)),
-                  ],
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        key: const ValueKey('momo_dial'),
+                        onPressed: _pay,
+                        icon: const Icon(Icons.dialpad),
+                        label: Text(_dialled ? 'Open MoMo Pay Again' : 'Pay With MoMo'),
+                      ),
+                    ),
+                  ]),
                   const SizedBox(height: 14),
-                  SizedBox(
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: _sending ? null : _submit,
-                      child: _sending
-                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.onBrand))
-                          : const Text('Submit Payment'),
+                  _step(2, 'Tell The Gym You Paid', active: _dialled, [
+                    const Text(
+                      'Choose the membership you paid for and tap Submit. If you have the MoMo SMS, you can also '
+                      'add its transaction ID (copy the SMS and tap Paste). It is optional.',
+                      style: muted,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text('The gym team checks the payment and activates your membership.',
-                      textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                ]),
-              ]),
+                    const SizedBox(height: 14),
+                    if (_info.plans.isNotEmpty) ...[
+                      DropdownButtonFormField<int>(
+                        key: const ValueKey('momo_plan'),
+                        initialValue: _planId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Membership',
+                          prefixIcon: Icon(Icons.card_membership, color: AppColors.brand),
+                        ),
+                        items: [
+                          for (final p in _info.plans)
+                            DropdownMenuItem(
+                              value: p.id,
+                              child: Text(p.priceLabel.isEmpty ? p.name : '${p.name} · ${p.priceLabel}', overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                        onChanged: (v) => setState(() => _planId = v),
+                      ),
+                      if (_plan != null && _plan!.summary.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, left: 4),
+                          child: Text(_plan!.summary, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                        ),
+                      const SizedBox(height: 12),
+                    ],
+                    TextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'MoMo Phone Number',
+                        hintText: '+2507…',
+                        prefixIcon: Icon(Icons.phone, color: AppColors.brand),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('momo_reference'),
+                      controller: _reference,
+                      focusNode: _referenceFocus,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')), LengthLimitingTextInputFormatter(30)],
+                      decoration: InputDecoration(
+                        labelText: 'Transaction ID (Optional)',
+                        prefixIcon: const Icon(Icons.receipt_long, color: AppColors.brand),
+                        suffixIcon: TextButton.icon(
+                          onPressed: _paste,
+                          icon: const Icon(Icons.content_paste, size: 18),
+                          label: const Text('Paste'),
+                        ),
+                      ),
+                      onSubmitted: (_) => _submit(),
+                    ),
+                    if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: const TextStyle(color: AppColors.danger))],
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: _sending ? null : _submit,
+                        child: _sending
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.onBrand),
+                              )
+                            : const Text('Submit Payment'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'The gym team checks the payment and activates your membership.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    ),
+                  ]),
+                ],
+              ),
             ),
     );
   }

@@ -282,7 +282,7 @@ void main() {
               'merchant_code': '082381',
               'merchant_name': 'CrossFit 1000 Hills',
               'ussd': '*182*8*1#',
-              'payment_code': 'CF0005',
+              'payment_code': 'CF1K-1002',
               'plans': [
                 {'id': 1, 'name': 'Premium Plan', 'summary': 'Unlimited for 1 month', 'price_label': '30,000 RWF'},
                 {'id': 2, 'name': 'Punch Card', 'summary': '8 sessions within 2 months', 'price_label': '20,000 RWF'},
@@ -299,7 +299,7 @@ void main() {
     final user = UserModel.fromJson({'id': 5, 'name': 'Test Member', 'role': 'user', 'phone_number': '+250788123456'});
     await tester.pumpWidget(CrossFitApp(home: MomoPaymentScreen(user: user)));
     await tester.pumpAndSettle();
-    expect(find.text('CF0005'), findsOneWidget);
+    expect(find.text('CF1K-1002'), findsOneWidget);
     expect(find.text('082381'), findsOneWidget);
     expect(find.text('*182*8*1#'), findsOneWidget);
     expect(find.text('30,000 RWF'), findsOneWidget); // amount of the pre-selected plan

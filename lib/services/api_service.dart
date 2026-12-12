@@ -526,7 +526,7 @@ class MomoInfo {
   final String ussd;
   final String price;
 
-  /// The member's own payment code (e.g. CF0042): identifies their payment for the gym.
+  /// The member's CF1KHills number (e.g. CF1K-1002), used as their payment code.
   final String paymentCode;
   final List<MembershipPlan> plans;
 

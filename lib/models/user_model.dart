@@ -52,7 +52,8 @@ class UserModel {
     this.membership,
     String paymentCode = '',
   })  : serverRole = serverRole ?? role,
-        paymentCode = paymentCode.isNotEmpty ? paymentCode : 'CF${id.toString().padLeft(4, '0')}';
+        // The payment code is the member's CF1KHills number, assigned automatically by the server.
+        paymentCode = paymentCode.isNotEmpty ? paymentCode : memberNumber;
 
   bool get isAdmin => role == 'admin';
   bool get isCoach => role == 'coach';

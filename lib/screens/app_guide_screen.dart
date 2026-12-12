@@ -69,7 +69,7 @@ class AppGuideScreen extends StatefulWidget {
       Icons.payments_outlined,
       'Pay With MTN MoMo',
       'To pay or renew, tap "MoMo Pay" on the membership banner. Dial *182*8*1#, enter the merchant code 082381, the amount and your PIN. '
-          'Then choose your membership in the app and tap Submit. Your own payment code, shown on that screen, tells the gym the payment is yours. '
+          'Then choose your membership in the app and tap Submit. Your CF1KHills number, shown on that screen, is your payment code. '
           'The transaction ID from the SMS is optional. The gym confirms it and starts your membership.',
     ),
     _GuidePage(
