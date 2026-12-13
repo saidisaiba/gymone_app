@@ -7,7 +7,7 @@ import '../services/local_db.dart' show dayKey;
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// Class schedule. Members can book and cancel; coaches and admins see attendance numbers.
+/// Class schedule. Members can book and cancel; coaches and admins tap a class to see who booked it.
 class ScheduleScreen extends StatefulWidget {
   final UserModel user;
   const ScheduleScreen({super.key, required this.user});
@@ -19,6 +19,7 @@ class ScheduleScreen extends StatefulWidget {
 class _ScheduleScreenState extends State<ScheduleScreen> {
   List<Map<String, dynamic>> _classes = [];
   Map<String, int> _bookingByClass = {}; // class_id -> booking_id
+  Map<String, List<Map<String, dynamic>>> _attendees = {}; // staff: class_id -> who booked
   bool _loading = true;
   bool _offline = false;
   bool _showPast = false;
@@ -34,6 +35,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final classes = await ApiService.getClasses();
     var offline = ApiService.lastResultFromCache;
     final bookings = <String, int>{};
+    final attendees = <String, List<Map<String, dynamic>>>{};
+    if (!widget.user.isMember) {
+      // Admin: every booking. Coach: bookings for their own classes.
+      for (final b in await ApiService.getAllBookings()) {
+        if (b is Map) attendees.putIfAbsent('${b['class_id']}', () => []).add(Map<String, dynamic>.from(b));
+      }
+      offline = offline || ApiService.lastResultFromCache;
+    }
     if (widget.user.isMember) {
       for (final b in await ApiService.getUserBookings()) {
         if (b is Map) bookings['${b['class_id']}'] = int.tryParse('${b['booking_id']}') ?? 0; // b['id'] is the class id
@@ -45,6 +54,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       _classes = classes.whereType<Map>().map((c) => Map<String, dynamic>.from(c)).toList()
         ..sort((a, b) => '${a['class_time']}'.compareTo('${b['class_time']}'));
       _bookingByClass = bookings;
+      _attendees = attendees;
       _offline = offline;
       _loading = false;
     });
@@ -84,6 +94,83 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     setState(() => _busy.remove(id));
     showMessage(context, ok ? 'Booking cancelled.' : ApiService.lastError, error: !ok);
     _load();
+  }
+
+  /// Staff: the list of members booked into one class.
+  void _showAttendees(Map<String, dynamic> c) {
+    final list = [...?_attendees['${c['id']}']]
+      ..sort((a, b) => '${a['booked_at'] ?? ''}'.compareTo('${b['booked_at'] ?? ''}'));
+    final count = int.tryParse('${c['booked_count'] ?? ''}') ?? list.length;
+    final capacity = int.tryParse('${c['capacity'] ?? ''}');
+    final coach = c['coach_name'] ?? c['coach'];
+    final notMine = widget.user.isCoach && '${c['coach_id']}' != '${widget.user.id}';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${c['title'] ?? 'Class'}', style: const TextStyle(color: AppColors.brand, fontWeight: FontWeight.bold, fontSize: 18)),
+                const SizedBox(height: 4),
+                Text(
+                  [formatClassTime(c['class_time']), if (coach != null && '$coach'.isNotEmpty) 'Coach: $coach'].join(' · '),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  capacity == null ? '$count booked' : '$count of $capacity spots booked',
+                  key: const Key('attendees_count'),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+                const Divider(color: Colors.white24),
+                if (list.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      count == 0
+                          ? 'No one has booked this class yet.'
+                          : notMine
+                              ? 'You can see the names for your own classes only.'
+                              : _offline
+                                  ? 'Names are not available offline. Pull down to refresh when connected.'
+                                  : 'Names could not be loaded. Pull down on the schedule to refresh.',
+                      style: const TextStyle(color: Colors.white54),
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: list.length,
+                      itemBuilder: (_, i) {
+                        final b = list[i];
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            radius: 14,
+                            backgroundColor: AppColors.brand.withValues(alpha: 0.2),
+                            child: Text('${i + 1}', style: const TextStyle(color: AppColors.brand, fontSize: 12, fontWeight: FontWeight.bold)),
+                          ),
+                          title: Text('${b['user_name'] ?? 'Member #${b['user_id']}'}', style: const TextStyle(color: Colors.white, fontSize: 15)),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -251,7 +338,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       }
     }
 
-    return Container(
+    final staff = !widget.user.isMember;
+    if (staff) {
+      action = const Icon(Icons.people_alt_outlined, color: Colors.white54, size: 22);
+    }
+
+    final card = Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: cardDecoration(borderOpacity: booked ? 0.9 : 0.25),
@@ -304,6 +396,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       ],
                     ),
                   ),
+                if (staff)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      (count ?? 0) == 0 ? 'No bookings yet' : '${count == 1 ? '1 member' : '$count members'} booked · Tap to see who',
+                      style: TextStyle(color: (count ?? 0) == 0 ? Colors.white38 : AppColors.brand, fontSize: 11),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -311,5 +411,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ],
       ),
     );
+    if (!staff) return card;
+    return GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _showAttendees(c), child: card);
   }
 }

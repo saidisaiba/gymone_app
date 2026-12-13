@@ -38,7 +38,7 @@ class AdminDashboardScreen extends StatelessWidget {
           DashboardTile(Icons.people, 'Member Directory', 'Search, edit, renew memberships, receipts', () => open(const UserListScreen())),
           DashboardTile(Icons.payments_outlined, 'Payment Requests', 'Approve MoMo payments submitted by members', () => open(const PaymentRequestsScreen())),
           DashboardTile(Icons.fact_check_outlined, 'Attendance', 'Bookings for every class', () => open(const AttendanceScreen())),
-          DashboardTile(Icons.calendar_month, 'Class Schedule', 'Classes, capacity and spots booked', () => open(ScheduleScreen(user: user))),
+          DashboardTile(Icons.calendar_month, 'Class Schedule', 'Tap a class to see who booked it', () => open(ScheduleScreen(user: user))),
           ...staffContentTiles(context, user),
           DashboardTile(Icons.timer_outlined, 'WOD Timer', 'For Time, AMRAP, EMOM, Tabata', () => open(const WodTimerScreen())),
           DashboardTile(Icons.directions_walk, 'My Activity', 'Steps, water and goals', () => open(ActivityScreen(userId: user.id))),

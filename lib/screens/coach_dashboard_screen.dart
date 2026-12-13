@@ -36,7 +36,7 @@ class CoachDashboardScreen extends StatelessWidget {
           const Text('Coach Portal', style: TextStyle(color: AppColors.brand, fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
           ...staffContentTiles(context, user),
-          DashboardTile(Icons.calendar_today, 'My Classes', 'Classes assigned to you, with spots booked', () => open(ScheduleScreen(user: user))),
+          DashboardTile(Icons.calendar_today, 'My Classes', 'Tap a class to see who booked it', () => open(ScheduleScreen(user: user))),
           DashboardTile(Icons.fact_check_outlined, 'Attendance', 'Members booked into your classes', () => open(const AttendanceScreen())),
           DashboardTile(Icons.timer_outlined, 'WOD Timer', 'For Time, AMRAP, EMOM, Tabata — works offline', () => open(const WodTimerScreen())),
           DashboardTile(Icons.directions_walk, 'My Activity', 'Steps, water and goals', () => open(ActivityScreen(userId: user.id))),

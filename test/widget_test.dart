@@ -385,6 +385,54 @@ void main() {
     expect(cancelled?['booking_id'], 42);
   });
 
+  testWidgets('schedule: admin taps a class to see who booked it', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final tomorrow = dayKey(DateTime.now().add(const Duration(days: 1)));
+    ApiService.client = MockClient((req) async {
+      final action = req.url.queryParameters['action'];
+      if (action == 'get_classes') {
+        return http.Response(
+            jsonEncode({
+              'status': 'success',
+              'classes': [
+                {'id': 8, 'title': 'CrossFit', 'class_time': '$tomorrow 19:00:00', 'capacity': 20, 'booked_count': 2, 'coach_name': 'Coach'},
+                {'id': 9, 'title': 'Open Gym', 'class_time': '$tomorrow 20:00:00', 'capacity': 20, 'booked_count': 0},
+              ],
+            }),
+            200);
+      }
+      if (action == 'get_all_bookings') {
+        return http.Response(
+            jsonEncode({
+              'status': 'success',
+              'bookings': [
+                {'id': 1, 'user_id': 11, 'class_id': 8, 'user_name': 'Member One', 'class_time': '$tomorrow 19:00:00', 'booked_at': '2026-01-01 08:00:00'},
+                {'id': 2, 'user_id': 12, 'class_id': 8, 'user_name': 'Member Two', 'class_time': '$tomorrow 19:00:00', 'booked_at': '2026-01-01 09:00:00'},
+              ],
+            }),
+            200);
+      }
+      return http.Response(jsonEncode({'status': 'success'}), 200);
+    });
+    final user = UserModel.fromJson({'id': 1, 'name': 'Admin', 'role': 'admin'});
+    await tester.pumpWidget(CrossFitApp(home: ScheduleScreen(user: user)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Tomorrow ·'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 members booked · Tap to see who'), findsOneWidget);
+    expect(find.text('No bookings yet'), findsOneWidget);
+    expect(find.text('Book'), findsNothing);
+
+    await tester.tap(find.text('CrossFit'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 of 20 spots booked'), findsOneWidget);
+    expect(find.text('Member One'), findsOneWidget);
+    expect(find.text('Member Two'), findsOneWidget);
+  });
+
   test("today's and tomorrow's WOD come from the coach's post", () async {
     final today = dayKey(DateTime.now());
     final tomorrow = dayKey(DateTime.now().add(const Duration(days: 1)));
