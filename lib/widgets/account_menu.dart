@@ -35,15 +35,20 @@ class AccountMenu extends StatelessWidget {
             signOut();
         }
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'privacy', child: ListTile(leading: Icon(Icons.privacy_tip_outlined), title: Text('Privacy Policy'))),
-        PopupMenuItem(value: 'terms', child: ListTile(leading: Icon(Icons.description_outlined), title: Text('Terms of Use'))),
-        PopupMenuItem(
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: 'privacy', child: ListTile(leading: Icon(Icons.privacy_tip_outlined), title: Text('Privacy Policy'))),
+        const PopupMenuItem(value: 'terms', child: ListTile(leading: Icon(Icons.description_outlined), title: Text('Terms of Use'))),
+        const PopupMenuItem(
           value: 'delete',
           child: ListTile(leading: Icon(Icons.delete_forever, color: AppColors.danger), title: Text('Delete My Account')),
         ),
-        PopupMenuDivider(),
-        PopupMenuItem(value: 'signout', child: ListTile(leading: Icon(Icons.logout), title: Text('Sign Out'))),
+        const PopupMenuDivider(),
+        const PopupMenuItem(value: 'signout', child: ListTile(leading: Icon(Icons.logout), title: Text('Sign Out'))),
+        PopupMenuItem(
+          enabled: false,
+          height: 40,
+          child: Text('© ${DateTime.now().year} CrossFit 1000 Hills\nPowered by SaibaTech', style: const TextStyle(color: Colors.white38, fontSize: 11)),
+        ),
       ],
     );
   }

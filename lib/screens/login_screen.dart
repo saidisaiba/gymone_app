@@ -163,6 +163,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
+                    Text(
+                      '© ${DateTime.now().year} CrossFit 1000 Hills. Powered by SaibaTech.',
+                      key: const ValueKey('copyright'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white38, fontSize: 11),
+                    ),
                   ],
                 ),
               ),
