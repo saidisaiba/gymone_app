@@ -22,6 +22,10 @@ import 'storage_service.dart';
 /// * List calls are cached on the device so the app keeps working offline.
 class ApiService {
   static const String baseUrl = 'https://crossfit1000hills.com/calendar/api.php';
+  static const String siteUrl = 'https://crossfit1000hills.com/calendar';
+  static const String privacyUrl = '$siteUrl/privacy.php';
+  static const String termsUrl = '$siteUrl/terms.php';
+  static const String deleteAccountUrl = '$siteUrl/delete-account.php';
   static const Duration timeoutDuration = Duration(seconds: 15);
 
   /// Last error message from the server, for showing to the user.
@@ -459,6 +463,10 @@ class ApiService {
   /// Books a class for the signed-in member. Returns false (see [lastError]) on failure.
   static Future<bool> bookClass(String classId) async =>
       await _call('POST', ['book_class', 'book'], body: {'class_id': int.tryParse(classId) ?? classId}) != null;
+
+  /// Permanently deletes the signed-in member's account (App Store / Google Play requirement).
+  static Future<bool> deleteMyAccount(String password) async =>
+      await _call('POST', ['delete_my_account'], body: {'password': password}) != null;
 
   static Future<bool> cancelBooking(int bookingId) async => await _call('POST', ['cancel_booking'], body: {'booking_id': bookingId}) != null;
 

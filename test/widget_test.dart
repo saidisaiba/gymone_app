@@ -10,6 +10,7 @@ import 'package:gymone_app/screens/client_dashboard_screen.dart';
 import 'package:gymone_app/screens/login_screen.dart';
 import 'package:gymone_app/screens/momo_payment_screen.dart';
 import 'package:gymone_app/screens/schedule_screen.dart';
+import 'package:gymone_app/widgets/account_menu.dart';
 import 'package:gymone_app/widgets/score_dialog.dart';
 import 'package:gymone_app/screens/wod_screen.dart';
 import 'package:gymone_app/screens/wod_timer_screen.dart';
@@ -383,6 +384,44 @@ void main() {
     await tester.tap(find.text('Cancel booking'));
     await tester.pumpAndSettle();
     expect(cancelled?['booking_id'], 42);
+  });
+
+  testWidgets('member deletes their own account from the menu after entering the password', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final sent = <Map>[];
+    ApiService.client = MockClient((req) async {
+      if (req.url.queryParameters['action'] == 'delete_my_account') {
+        final body = jsonDecode(req.body) as Map;
+        sent.add(body);
+        return body['password'] == 'right-pass'
+            ? http.Response(jsonEncode({'status': 'success', 'message': 'Your account has been deleted.'}), 200)
+            : http.Response(jsonEncode({'status': 'error', 'message': 'Your password is not correct.'}), 422);
+      }
+      return http.Response(jsonEncode({'status': 'success'}), 200);
+    });
+    final member = UserModel.fromJson({'id': 5, 'name': 'Test Member', 'role': 'user'});
+    await tester.pumpWidget(CrossFitApp(home: Scaffold(appBar: AppBar(actions: [AccountMenu(user: member)]))));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('account_menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('Terms of Use'), findsOneWidget);
+    await tester.tap(find.text('Delete My Account'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('delete_password')), 'wrong');
+    await tester.tap(find.byKey(const ValueKey('delete_confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Your password is not correct.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('delete_password')), 'right-pass');
+    await tester.tap(find.byKey(const ValueKey('delete_confirm')));
+    await tester.pumpAndSettle();
+    expect(sent.last['password'], 'right-pass');
+    expect(find.byType(LoginScreen), findsOneWidget);
   });
 
   testWidgets('schedule: admin taps a class to see who booked it', (tester) async {

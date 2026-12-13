@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../app_session.dart';
 import '../models/user_model.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
+import '../widgets/account_menu.dart';
 import '../widgets/app_logo.dart';
 import 'activity_screen.dart';
 import 'attendance_screen.dart';
@@ -28,7 +28,7 @@ class CoachDashboardScreen extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(child: Text('Coach • ${user.name}', overflow: TextOverflow.ellipsis)),
         ]),
-        actions: [IconButton(icon: const Icon(Icons.logout), tooltip: 'Sign Out', onPressed: () => signOut())],
+        actions: [AccountMenu(user: user)],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

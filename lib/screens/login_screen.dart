@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_session.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
+import '../widgets/account_menu.dart';
 import '../widgets/app_logo.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -147,6 +148,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     TextButton(onPressed: _showHelp, child: const Text('No account or forgot password?', style: TextStyle(color: Colors.grey))),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: () => openWebPage(context, ApiService.privacyUrl),
+                          child: const Text('Privacy Policy', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ),
+                        const Text('·', style: TextStyle(color: Colors.white38)),
+                        TextButton(
+                          onPressed: () => openWebPage(context, ApiService.termsUrl),
+                          child: const Text('Terms of Use', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../app_session.dart';
 import '../models/training.dart';
 import '../models/user_model.dart';
 import '../services/api_service.dart';
 import '../services/avatar_service.dart';
 import '../services/step_tracker.dart';
 import '../theme.dart';
+import '../widgets/account_menu.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/common.dart';
 import '../widgets/member_avatar.dart';
@@ -156,7 +156,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
             tooltip: 'How GymOne Works',
             onPressed: () => AppGuideScreen.open(context),
           ),
-          IconButton(icon: const Icon(Icons.logout), tooltip: 'Sign Out', onPressed: () => signOut()),
+          AccountMenu(user: _user),
         ],
       ),
       body: LayoutBuilder(
