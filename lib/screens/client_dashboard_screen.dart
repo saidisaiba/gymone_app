@@ -431,7 +431,15 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                             ),
-                            Text(formatClassTime(next['class_time']), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                            Text(
+                              [
+                                formatClassTime(next['class_time']),
+                                if ('${next['coach_name'] ?? ''}'.trim().isNotEmpty) 'Coach ${next['coach_name']}',
+                              ].join(' · '),
+                              key: const ValueKey('next_class_time'),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            ),
                           ],
                         ),
                 ),

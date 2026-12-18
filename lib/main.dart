@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_session.dart';
 import 'models/user_model.dart';
@@ -10,6 +11,8 @@ import 'widgets/app_logo.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // The screens are designed for a phone held upright.
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const CrossFitApp());
 }
 

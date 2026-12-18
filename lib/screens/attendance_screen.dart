@@ -82,7 +82,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       for (final b in groups[k]!)
                         ListTile(
                           dense: true,
-                          leading: const Icon(Icons.person, color: Colors.white54),
+                          leading: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: AppColors.brandStrong,
+                            foregroundImage: '${b['user_avatar'] ?? ''}'.startsWith('http') ? NetworkImage('${b['user_avatar']}') : null,
+                            onForegroundImageError: '${b['user_avatar'] ?? ''}'.startsWith('http') ? (_, _) {} : null,
+                            child: Text(
+                              '${b['user_name'] ?? '?'}'.trim().isEmpty ? '?' : '${b['user_name']}'.trim()[0].toUpperCase(),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                            ),
+                          ),
                           title: Text('${b['user_name'] ?? 'Member #${b['user_id']}'}', style: const TextStyle(color: Colors.white)),
                           subtitle: b['user_email'] == null ? null : Text('${b['user_email']}', style: const TextStyle(color: Colors.white54)),
                         ),

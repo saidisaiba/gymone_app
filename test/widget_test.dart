@@ -468,8 +468,8 @@ void main() {
     await tester.tap(find.text('CrossFit'));
     await tester.pumpAndSettle();
     expect(find.text('2 of 20 spots booked'), findsOneWidget);
-    expect(find.text('Member One'), findsOneWidget);
-    expect(find.text('Member Two'), findsOneWidget);
+    expect(find.text('1. Member One'), findsOneWidget);
+    expect(find.text('2. Member Two'), findsOneWidget);
   });
 
   test("today's and tomorrow's WOD come from the coach's post", () async {
@@ -497,6 +497,11 @@ void main() {
         'get_today_wod' => {'wod': {'id': 1, 'wod_date': today, 'title': 'Fran', 'details': '21-15-9 Thrusters and Pull-ups', 'score_type': 'time'}, 'tomorrow': null},
         'get_announcements' => {'announcements': [{'title': 'Holiday Hours', 'message': 'Open 8am-12pm.', 'created_at': '2026-12-01 10:00:00'}]},
         'get_streak' => {'streak': {'weeks': 4, 'best': 6, 'this_week': true}},
+        'get_user_bookings' => {
+            'bookings': [
+              {'booking_id': 9, 'id': 3, 'class_id': 3, 'title': 'CrossFit', 'class_time': '${dayKey(DateTime.now().add(const Duration(days: 1)))} 18:00:00', 'coach_name': 'Coach Test'},
+            ]
+          },
         _ => <String, dynamic>{},
       };
       return http.Response(jsonEncode({'status': 'success', ...body}), 200);
@@ -517,6 +522,8 @@ void main() {
     // Everything above the announcements is visible without scrolling.
     final screenHeight = tester.view.physicalSize.height / tester.view.devicePixelRatio;
     expect(tester.getBottomLeft(find.text('Holiday Hours')).dy, lessThan(screenHeight));
+    // The next class shows its coach.
+    expect(find.textContaining('Coach Test'), findsOneWidget);
 
     // A small phone (360 x 640 dp) scrolls instead of overflowing.
     tester.view.physicalSize = const Size(720, 1280);

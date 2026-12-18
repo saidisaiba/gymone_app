@@ -155,12 +155,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         return ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: CircleAvatar(
-                            radius: 14,
-                            backgroundColor: AppColors.brand.withValues(alpha: 0.2),
-                            child: Text('${i + 1}', style: const TextStyle(color: AppColors.brand, fontSize: 12, fontWeight: FontWeight.bold)),
-                          ),
-                          title: Text('${b['user_name'] ?? 'Member #${b['user_id']}'}', style: const TextStyle(color: Colors.white, fontSize: 15)),
+                          leading: _PersonAvatar(name: '${b['user_name'] ?? ''}', url: '${b['user_avatar'] ?? ''}'),
+                          title: Text('${i + 1}. ${b['user_name'] ?? 'Member #${b['user_id']}'}', style: const TextStyle(color: Colors.white, fontSize: 15)),
                         );
                       },
                     ),
@@ -413,5 +409,25 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
     if (!staff) return card;
     return GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _showAttendees(c), child: card);
+  }
+}
+
+/// A member's picture, or their initial when they have none.
+class _PersonAvatar extends StatelessWidget {
+  final String name;
+  final String url;
+  const _PersonAvatar({required this.name, required this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    final image = url.startsWith('http') ? NetworkImage(url) : null;
+    final n = name.trim();
+    return CircleAvatar(
+      radius: 18,
+      backgroundColor: AppColors.brandStrong,
+      foregroundImage: image,
+      onForegroundImageError: image == null ? null : (_, _) {},
+      child: Text(n.isEmpty ? '?' : n[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+    );
   }
 }
