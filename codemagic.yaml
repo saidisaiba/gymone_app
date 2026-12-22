@@ -1,4 +1,4 @@
-# Codemagic builds the iPhone app on a cloud Mac (https://codemagic.io).
+# Codemagic builds the iPhone and Android apps in the cloud (https://codemagic.io).
 # Connect this GitHub repository in Codemagic, then start one of these workflows.
 workflows:
   # Works today, no Apple account needed. Produces an UNSIGNED .ipa:
@@ -60,3 +60,34 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+
+  # Android for Google Play. One-time setup in Codemagic:
+  #  Team settings > Code signing identities > Android keystores > Add keystore:
+  #  upload the upload key (.jks, kept OUTSIDE this repository), its passwords and
+  #  alias "upload", with the reference name "crossfit_upload_key".
+  # Produces a signed .aab to upload in Google Play Console (Testing or Production).
+  android-play:
+    name: Android release (Google Play .aab)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.47.9
+      android_signing:
+        - crossfit_upload_key
+    scripts:
+      - name: Use the upload key
+        script: |
+          cat > "$CM_BUILD_DIR/android/key.properties" <<PROPS
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyPassword=$CM_KEY_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          storeFile=$CM_KEYSTORE_PATH
+          PROPS
+      - name: Get packages
+        script: flutter pub get
+      - name: Run tests
+        script: flutter test
+      - name: Build signed app bundle
+        script: flutter build appbundle --release --build-number=$PROJECT_BUILD_NUMBER
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
